@@ -1,7 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../db/test-db');
 
-
 const Jugador = sequelize.define('Jugador', {
   id_jugador: {
     type: DataTypes.INTEGER,
@@ -36,8 +35,9 @@ const Jugador = sequelize.define('Jugador', {
     type: DataTypes.STRING(50),
     allowNull: true,
   },
+  
   nro_afiliado: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.BIGINT,
     allowNull: true,
   },
   obra_social: {
@@ -84,12 +84,29 @@ const Jugador = sequelize.define('Jugador', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
+  id_personal: { // Relación con Personal
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references: {
+      model: 'personal',
+      key: 'id_personal'
+    }
+  },
   createdAt: {
     type: DataTypes.DATE,
   },
   updatedAt: {
     type: DataTypes.DATE,
   },
+  ciudad: {
+    type: DataTypes.STRING(50)
+  },
+  provincia: {
+    type: DataTypes.STRING(50)
+  },
+  nacionalidad: {
+    type: DataTypes.STRING(50)
+  }
 }, {
   tableName: 'jugador',
   timestamps: true,
@@ -97,14 +114,20 @@ const Jugador = sequelize.define('Jugador', {
 
 module.exports = Jugador;
 
-// Relación después de exportar el modelo
+// Relación: Un jugador pertenece a un personal
+const Personal = require('./personal');
+Jugador.belongsTo(Personal, {
+  foreignKey: 'id_personal',
+  as: 'personal'
+});
+
+// Relación con DatosFisicos
 const DatosFisicos = require('./datos_fisicos');
 Jugador.hasMany(DatosFisicos, { foreignKey: 'id_jugador', as: 'datosFisicos' });
 
-// Relación con el modelo Partido a través de la tabla intermedia JugadorPartido
+// Relación con Partido a través de JugadorPartido
 const Partido = require('./partidos');
 const JugadorPartido = require('./jugador_partido');
-
 Jugador.belongsToMany(Partido, {
   through: JugadorPartido,
   foreignKey: 'id_jugador',

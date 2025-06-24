@@ -40,6 +40,14 @@ const FichaMedica = sequelize.define('FichaMedica', {
       key: 'id_jugador'
     }
   },
+  id_personal: {
+    type: DataTypes.INTEGER,
+    allowNull: true, 
+    references: {
+      model: 'personal',
+      key: 'id_personal'
+    }
+  },
   createdAt: {
     type: DataTypes.DATE,
   },
@@ -48,7 +56,7 @@ const FichaMedica = sequelize.define('FichaMedica', {
   },
 }, {
   tableName: 'ficha_medica',
-  timestamps: true,
+  timestamps: false,
 });
 
 FichaMedica.belongsTo(Jugador, { foreignKey: 'id_jugador', as: 'jugador' });

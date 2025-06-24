@@ -31,6 +31,14 @@ const FichaSocial = sequelize.define('FichaSocial', {
     type: DataTypes.BLOB('long'),
     allowNull: true
   },
+  id_personal: {
+    type: DataTypes.INTEGER,
+    allowNull: true,
+    references: {
+      model: 'personal',
+      key: 'id_personal'
+    }
+  },
   createdAt: {
     type: DataTypes.DATE
   },
@@ -39,11 +47,15 @@ const FichaSocial = sequelize.define('FichaSocial', {
   }
 }, {
   tableName: 'ficha_social',
-  timestamps: true
+  timestamps: false
 });
 
 // Relación con el modelo Jugador
 const Jugador = require('./jugador');
 FichaSocial.belongsTo(Jugador, { foreignKey: 'id_jugador', as: 'jugador' });
+
+// Relación con el modelo Personal (opcional, si lo necesitas)
+const Personal = require('./personal');
+FichaSocial.belongsTo(Personal, { foreignKey: 'id_personal', as: 'personal' });
 
 module.exports = FichaSocial;

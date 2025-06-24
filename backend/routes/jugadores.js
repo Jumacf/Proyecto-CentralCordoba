@@ -1,16 +1,13 @@
-// backend/routes/jugadores.js
-
 const express = require('express');
 const router = express.Router();
-const jugadorController = require('../controllers/jugadoresC');
+const jugadoresC = require('../controllers/jugadoresC');
 
-// Ruta para registrar jugador
-router.post('/', jugadorController.registrarJugador);
 
-// Ruta para buscar jugadores por query params
-router.get('/', jugadorController.buscarJugadores);
-
-// Ruta para obtener datos de un jugador por DNI
-router.get('/:dni', jugadorController.obtenerJugadorPorDni);
+router.post('/', jugadoresC.registrarJugador);
+router.get('/buscar', jugadoresC.buscarJugadores);
+router.get('/', jugadoresC.buscarJugadores);
+router.get('/:dni', jugadoresC.obtenerJugadorPorDni);
+router.put('/:id_jugador', jugadoresC.actualizarJugador); // Debes implementar actualizarJugador en el controlador
+router.delete('/:id_jugador', jugadoresC.eliminarJugador);
 
 module.exports = router;

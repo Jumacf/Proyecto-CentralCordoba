@@ -25,6 +25,7 @@ const fichaMedica_getById = async (req, res) => {
 
 // Crear una nueva ficha médica
 const fichaMedica_create = async (req, res) => {
+  console.log("BODY RECIBIDO:", req.body);
   try {
     const { id_jugador } = req.body;
     if (!id_jugador) {

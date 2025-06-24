@@ -1,7 +1,29 @@
 import React, { useState, useEffect, useRef } from "react";
 import Layout from "../components/Layout";
+import { useLocation, useNavigate } from "react-router-dom";
+
+function calcularEdad(fechaNacimiento) {
+  if (!fechaNacimiento) return "N/A";
+  const hoy = new Date();
+  const nacimiento = new Date(fechaNacimiento);
+  let edad = hoy.getFullYear() - nacimiento.getFullYear();
+  const m = hoy.getMonth() - nacimiento.getMonth();
+  if (m < 0 || (m === 0 && hoy.getDate() < nacimiento.getDate())) {
+    edad--;
+  }
+  return edad;
+}
 
 const BuscarJugador = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!location.state?.fromPanel) {
+      navigate("/", { replace: true });
+    }
+  }, [location, navigate]);
+
   // State for search filters
   const [searchFilters, setSearchFilters] = useState({
     nombre: "",
@@ -138,6 +160,27 @@ const BuscarJugador = () => {
     }
   };
 
+  // New handler for deleting a player
+  const handleDeletePlayer = async (jugador) => {
+    if (!window.confirm(`¿Seguro que deseas eliminar al jugador ${jugador.nombre} ${jugador.apellido}? Esta acción no se puede deshacer.`)) {
+      return;
+    }
+    try {
+      const res = await fetch(`http://localhost:3000/api/jugadores/${jugador.id_jugador}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.mensaje || "Error al eliminar jugador.");
+      }
+      setSearchMessage("Jugador eliminado correctamente.");
+      // Refresca la lista de resultados
+      performSearch();
+    } catch (error) {
+      setSearchMessage(`Error: ${error.message}`);
+    }
+  };
+
   // Helper function to render status label and color in table
   const renderStatus = (player) => {
     const isBaja = player.fecha_baja && player.fecha_baja !== null;
@@ -154,8 +197,8 @@ const BuscarJugador = () => {
   const estadoSelectBgClass = searchFilters.estado === "Alta"
     ? "bg-green-100 border-green-300 focus:ring-green-500 focus:border-green-500"
     : searchFilters.estado === "Baja"
-    ? "bg-red-100 border-red-300 focus:ring-red-500 focus:border-red-500"
-    : "bg-gray-50 border-gray-300 focus:ring-blue-500 focus:border-blue-500";
+      ? "bg-red-100 border-red-300 focus:ring-red-500 focus:border-red-500"
+      : "bg-gray-50 border-gray-300 focus:ring-blue-500 focus:border-blue-500";
 
   return (
     <Layout>
@@ -357,34 +400,63 @@ const BuscarJugador = () => {
                 <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Nombre</th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Apellido</th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Dirección</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Posición</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Puesto</th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Categoría</th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Estado</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Ciudad</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Provincia</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Nacionalidad</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Fecha Nac.</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Edad</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Altura</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Peso</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Velocidad</th>
+                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Obs. Físicas</th>
                 <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tr-lg">Acciones</th> {/* New column for actions */}
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {searchResults.map((jugador) => (
-                <tr key={jugador.id_jugador} className="hover:bg-gray-50 transition duration-150 ease-in-out">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.dni}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nombre}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.apellido}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.direccion || "N/A"}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.posicion || "N/A"}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.categoria || "N/A"}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm">
-                    {renderStatus(jugador)} {/* Use helper for consistent rendering */}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button
-                      onClick={() => handleSelectPlayerForStatus(jugador)}
-                      className="text-blue-600 hover:text-blue-900 font-semibold"
-                    >
-                      Gestionar Estado
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {searchResults.map((jugador) => {
+                const ultimoFisico = Array.isArray(jugador.datosFisicos) && jugador.datosFisicos.length > 0
+                  ? jugador.datosFisicos[jugador.datosFisicos.length - 1]
+                  : null;
+                return (
+                  <tr key={jugador.id_jugador} className="hover:bg-gray-50 transition duration-150 ease-in-out">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.dni}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nombre}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.apellido}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.direccion || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.posicion || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.categoria || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm">
+                      {renderStatus(jugador)} {/* Use helper for consistent rendering */}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.ciudad || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.provincia || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nacionalidad || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.fecha_nacimiento ? jugador.fecha_nacimiento.split('T')[0] : "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.edad ?? calcularEdad(jugador.fecha_nacimiento)}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{ultimoFisico?.altura || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{ultimoFisico?.peso || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{ultimoFisico?.velocidad || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{ultimoFisico?.observaciones || "N/A"}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <button
+                        onClick={() => handleSelectPlayerForStatus(jugador)}
+                        className="text-blue-600 hover:text-blue-900 font-semibold mr-3"
+                      >
+                        Gestionar Estado
+                      </button>
+                      <button
+                        onClick={() => handleDeletePlayer(jugador)}
+                        className="text-red-600 hover:text-red-900 font-semibold"
+                      >
+                        Eliminar
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

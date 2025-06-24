@@ -49,6 +49,11 @@ app.use('/api/ficha-social', fichaSocialRoutes);
 const usuariosRoutes = require('./routes/usuariosRoutes');
 app.use('/api/usuarios', usuariosRoutes);
 
+// RUTA PERSONAL
+const personalRoutes = require('./routes/personalRoutes');  
+app.use('/api/personal', personalRoutes);
+
+
 // Inicio del servidor
 const PORT = 3000;
 app.listen(PORT, async () => {
