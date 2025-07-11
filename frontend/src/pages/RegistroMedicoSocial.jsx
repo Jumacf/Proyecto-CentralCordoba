@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from "react";
 import Layout from "../components/Layout";
 
+const inputClasses = "mt-1 p-2 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-[#a30815] focus:border-[#a30815] sm:text-sm";
+const labelClasses = "block text-sm font-medium text-gray-700";
+
 const RegistroMedicoSocial = () => {
     const [busqueda, setBusqueda] = useState("");
     const [resultados, setResultados] = useState([]);
@@ -9,7 +12,9 @@ const RegistroMedicoSocial = () => {
 
     const [fichaMedica, setFichaMedica] = useState({
         diagnostico: "",
+        fecha_inicio: "", // ← NUEVO campo para fecha de lesión
         fecha_tentativa_recuperacion: "",
+        fecha_fin: "",    // ← NUEVO campo para fecha de alta
         observaciones: "",
         archivo_medico: "",
     });
@@ -79,9 +84,11 @@ const RegistroMedicoSocial = () => {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    diagnostico: fichaMedica.diagnostico, // ✅ Usa el nombre correcto del estado
+                    diagnostico: fichaMedica.diagnostico,
+                    fecha_inicio: fichaMedica.fecha_inicio, // ← NUEVO
                     fecha_tentativa_recuperacion: fichaMedica.fecha_tentativa_recuperacion,
-                    observaciones: fichaMedica.observaciones, // ✅ Usa el nombre correcto del estado
+                    fecha_fin: fichaMedica.fecha_fin,       // ← NUEVO
+                    observaciones: fichaMedica.observaciones,
                     documento: fichaMedica.archivo_medico,
                     id_jugador: idJugador,
                     id_personal: Number(personal),
@@ -105,7 +112,9 @@ const RegistroMedicoSocial = () => {
             setMensaje("¡Ficha médica y social registradas correctamente!");
             setFichaMedica({
                 diagnostico: "",
+                fecha_inicio: "", // ← NUEVO campo para fecha de lesión
                 fecha_tentativa_recuperacion: "",
+                fecha_fin: "",    // ← NUEVO campo para fecha de alta
                 observaciones: "",
                 archivo_medico: "",
             });
@@ -124,12 +133,9 @@ const RegistroMedicoSocial = () => {
         }
     };
 
-    const inputClasses = "mt-1 p-2 block w-full border border-gray-300 rounded-md shadow-sm";
-    const labelClasses = "block text-sm font-medium text-gray-700";
-
     return (
         <Layout>
-            <div className="max-w-2xl mx-auto p-6 bg-white shadow-lg rounded-lg my-8">
+            <div className="max-w-5xl w-full mx-auto p-6 bg-white shadow-lg rounded-lg my-8">
                 <h1 className="text-2xl font-extrabold text-gray-900 mb-6 text-center">
                     Registro Médico y Social
                 </h1>
@@ -147,7 +153,7 @@ const RegistroMedicoSocial = () => {
                         <button
                             type="button"
                             onClick={buscarJugadores}
-                            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+                            className="bg-[#a30815] text-white px-4 py-2 rounded font-semibold hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#a30815] transition"
                         >
                             Buscar
                         </button>
@@ -158,7 +164,7 @@ const RegistroMedicoSocial = () => {
                             {resultados.map(j => (
                                 <div
                                     key={j.id_jugador}
-                                    className="px-4 py-2 hover:bg-blue-100 cursor-pointer"
+                                    className="px-4 py-2 hover:bg-red-100 cursor-pointer"
                                     onClick={() => seleccionarJugador(j)}
                                 >
                                     {j.nombre} {j.apellido} - DNI: {j.dni}
@@ -174,72 +180,94 @@ const RegistroMedicoSocial = () => {
                     )}
                 </div>
                 <form onSubmit={handleSubmit} className="space-y-8">
-                    {/* Ficha Médica */}
-                    <div>
-                        <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Ficha Médica</h2>
-                        <div>
-                            <label className={labelClasses}>Diagnóstico de la lesión</label>
-                            <input
-                                type="text"
-                                name="diagnostico"
-                                value={fichaMedica.diagnostico}
-                                onChange={handleFichaMedicaChange}
-                                className={inputClasses}
-                            />
+                    <div className="flex flex-col md:flex-row gap-6">
+                        {/* Ficha Social (izquierda) */}
+                        <div className="w-full md:w-1/2">
+                            <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Ficha Social</h2>
+                            <div className="mb-4">
+                                <label className={labelClasses}>Situación Social</label>
+                                <textarea
+                                    name="situacion_social"
+                                    value={fichaSocial.situacion_social}
+                                    onChange={handleFichaSocialChange}
+                                    className={inputClasses}
+                                    rows={3}
+                                />
+                            </div>
+                            <div className="mb-4">
+                                <label className={labelClasses}>Archivo Social (URL o nombre)</label>
+                                <input
+                                    type="text"
+                                    name="archivo"
+                                    value={fichaSocial.archivo}
+                                    onChange={handleFichaSocialChange}
+                                    className={inputClasses}
+                                />
+                            </div>
                         </div>
-                        <div>
-                            <label className={labelClasses}>Fecha tentativa de recuperación</label>
-                            <input
-                                type="date"
-                                name="fecha_tentativa_recuperacion"
-                                value={fichaMedica.fecha_tentativa_recuperacion}
-                                onChange={handleFichaMedicaChange}
-                                className={inputClasses}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClasses}>Observaciones Médicas</label>
-                            <textarea
-                                name="observaciones"
-                                value={fichaMedica.observaciones}
-                                onChange={handleFichaMedicaChange}
-                                className={inputClasses}
-                                rows={3}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClasses}>Archivo Médico (URL o nombre)</label>
-                            <input
-                                type="text"
-                                name="archivo_medico"
-                                value={fichaMedica.archivo_medico}
-                                onChange={handleFichaMedicaChange}
-                                className={inputClasses}
-                            />
-                        </div>
-                    </div>
-                    {/* Ficha Social */}
-                    <div>
-                        <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Ficha Social</h2>
-                        <div>
-                            <label className={labelClasses}>Situación Social</label>
-                            <textarea
-                                name="situacion_social"
-                                value={fichaSocial.situacion_social}
-                                onChange={handleFichaSocialChange}
-                                className={inputClasses}
-                                rows={3}
-                            />
-                        </div>
-                        <div>
-                            <label className={labelClasses}>Archivo Social (URL o nombre)</label>
-                            <input
-                                type="text"
-                                name="archivo"
-                                value={fichaSocial.archivo}
-                                onChange={handleFichaSocialChange}
-                                className={inputClasses}
-                            />
+                        {/* Ficha Médica (derecha) */}
+                        <div className="w-full md:w-1/2">
+                            <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Ficha Médica</h2>
+                            <div className="mb-4">
+                                <label className={labelClasses}>Diagnóstico de la lesión</label>
+                                <textarea
+                                    name="diagnostico"
+                                    value={fichaMedica.diagnostico}
+                                    onChange={handleFichaMedicaChange}
+                                    className={`${inputClasses} resize-y`}
+                                    rows={3}
+                                />
+                            </div>
+                            <div className="mb-4">
+                                <label className={labelClasses}>Fecha de lesión</label>
+                                <input
+                                    type="date"
+                                    name="fecha_inicio"
+                                    value={fichaMedica.fecha_inicio}
+                                    onChange={handleFichaMedicaChange}
+                                    className={inputClasses}
+                                />
+                            </div>
+                            <div className="mb-4">
+                                <label className={labelClasses}>Fecha tentativa de recuperación</label>
+                                <input
+                                    type="date"
+                                    name="fecha_tentativa_recuperacion"
+                                    value={fichaMedica.fecha_tentativa_recuperacion}
+                                    onChange={handleFichaMedicaChange}
+                                    className={inputClasses}
+                                />
+                            </div>
+                            <div className="mb-4">
+                                <label className={labelClasses}>Fecha de alta</label>
+                                <input
+                                    type="date"
+                                    name="fecha_fin"
+                                    value={fichaMedica.fecha_fin}
+                                    onChange={handleFichaMedicaChange}
+                                    className={inputClasses}
+                                />
+                            </div>
+                            <div className="mb-4">
+                                <label className={labelClasses}>Observaciones Médicas</label>
+                                <textarea
+                                    name="observaciones"
+                                    value={fichaMedica.observaciones}
+                                    onChange={handleFichaMedicaChange}
+                                    className={inputClasses}
+                                    rows={3}
+                                />
+                            </div>
+                            <div className="mb-4">
+                                <label className={labelClasses}>Archivo Médico (URL o nombre)</label>
+                                <input
+                                    type="text"
+                                    name="archivo_medico"
+                                    value={fichaMedica.archivo_medico}
+                                    onChange={handleFichaMedicaChange}
+                                    className={inputClasses}
+                                />
+                            </div>
                         </div>
                     </div>
                     {/* Personal y Fecha para ambas fichas */}
@@ -273,14 +301,14 @@ const RegistroMedicoSocial = () => {
                     </div>
                     <button
                         type="submit"
-                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md"
+                        className="w-full bg-[#a30815] hover:bg-red-800 text-white font-bold py-2 px-4 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#a30815] transition"
                         disabled={loading}
                     >
                         {loading ? "Registrando..." : "Registrar Fichas"}
                     </button>
                 </form>
                 {mensaje && (
-                    <div className="mt-4 p-3 rounded-md text-center bg-blue-100 text-blue-700">
+                    <div className={`mt-4 p-3 rounded-md text-center ${mensaje.includes("Error") ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>
                         {mensaje}
                     </div>
                 )}

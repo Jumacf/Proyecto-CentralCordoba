@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Layout from "../components/Layout";
 import { useLocation, useNavigate } from "react-router-dom";
+import JugadorDetalle from "./JugadorDetalle";
 
 function calcularEdad(fechaNacimiento) {
   if (!fechaNacimiento) return "N/A";
@@ -32,7 +33,8 @@ const BuscarJugador = () => {
     direccion: "",
     categoria: "",
     posicion: "",
-    estado: "", // "Alta", "Baja", "" (todos)
+    estado: "",
+    genero: "", // <-- nuevo filtro
   });
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -51,6 +53,8 @@ const BuscarJugador = () => {
     motivo_baja: "",
   });
 
+  const [activeSection, setActiveSection] = useState("tecnicos"); // New state for active section in details view
+
   const debounceTimeoutRef = useRef(null);
 
   const handleSearchFilterChange = (e) => {
@@ -67,11 +71,9 @@ const BuscarJugador = () => {
       if (value) params.append(key, value);
     });
 
-    if (Object.values(searchFilters).every((value) => value === "")) {
-      setSearchMessage("Ingrese al menos un criterio de búsqueda.");
-      setSearchLoading(false);
-      return;
-    }
+    // Permitir búsqueda si hay al menos un filtro, o si género está seleccionado, o si no hay ninguno (mostrar todos)
+    // El backend debe soportar devolver todos los jugadores si no hay filtros
+    // Por ejemplo, si solo genero está, buscar por genero; si nada, traer todos
 
     try {
       const res = await fetch(`http://localhost:3000/api/jugadores?${params.toString()}`);
@@ -200,6 +202,15 @@ const BuscarJugador = () => {
       ? "bg-red-100 border-red-300 focus:ring-red-500 focus:border-red-500"
       : "bg-gray-50 border-gray-300 focus:ring-blue-500 focus:border-blue-500";
 
+  // Ordenar resultados por edad descendente
+  const searchResultsOrdenados = [...searchResults].sort((a, b) => {
+    const edadA = calcularEdad(a.fecha_nacimiento);
+    const edadB = calcularEdad(b.fecha_nacimiento);
+    if (edadA === "N/A") return 1;
+    if (edadB === "N/A") return -1;
+    return edadB - edadA;
+  });
+
   return (
     <Layout>
       <h1 className="text-3xl font-extrabold text-gray-900 mb-6 text-center">Buscador de Jugadores</h1>
@@ -261,30 +272,59 @@ const BuscarJugador = () => {
             />
           </div>
           <div>
-            <label htmlFor="categoria" className={labelClasses}>Categoría</label>
-            <input
-              type="text"
-              name="categoria"
-              id="categoria"
-              value={searchFilters.categoria}
-              onChange={handleSearchFilterChange}
-              className={inputClasses}
-              placeholder="Categoría (Ej: Sub-18)"
-              maxLength="30"
-            />
-          </div>
-          <div>
             <label htmlFor="posicion" className={labelClasses}>Puesto (Posición)</label>
-            <input
-              type="text"
+            <select
               name="posicion"
               id="posicion"
               value={searchFilters.posicion}
               onChange={handleSearchFilterChange}
               className={inputClasses}
-              placeholder="Puesto (Ej: Delantero)"
-              maxLength="30"
-            />
+            >
+              <option value="">Todos</option>
+              <option value="Arquero">Arquero</option>
+              <option value="Lateral derecho">Lateral derecho</option>
+              <option value="Lateral izquierdo">Lateral izquierdo</option>
+              <option value="Defensa central">Defensa central</option>
+              <option value="Líbero">Líbero</option>
+              <option value="Carrilero derecho">Carrilero derecho</option>
+              <option value="Carrilero izquierdo">Carrilero izquierdo</option>
+              <option value="Mediocentro defensivo">Mediocentro defensivo</option>
+              <option value="Volante mixto">Volante mixto</option>
+              <option value="Interior derecho">Interior derecho</option>
+              <option value="Interior izquierdo">Interior izquierdo</option>
+              <option value="Enganche">Enganche</option>
+              <option value="Extremo derecho">Extremo derecho</option>
+              <option value="Extremo izquierdo">Extremo izquierdo</option>
+              <option value="Delantero centro">Delantero centro</option>
+              <option value="Segundo delantero">Segundo delantero</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="categoria" className={labelClasses}>Categoría</label>
+            <select
+              name="categoria"
+              id="categoria"
+              value={searchFilters.categoria}
+              onChange={handleSearchFilterChange}
+              className={inputClasses}
+            >
+              <option value="">Todas</option>
+              <option value="4ª División: Sub‑20 Masculino (Liga Profesional de AFA)">4ª División: Sub‑20 Masculino (Liga Profesional de AFA)</option>
+              <option value="5ª División: Sub‑18 Masculino (Liga Profesional de AFA)">5ª División: Sub‑18 Masculino (Liga Profesional de AFA)</option>
+              <option value="6ª División: Sub‑17 Masculino (Liga Profesional de AFA)">6ª División: Sub‑17 Masculino (Liga Profesional de AFA)</option>
+              <option value="7ª División: Sub‑16 Masculino (Liga Profesional de AFA)">7ª División: Sub‑16 Masculino (Liga Profesional de AFA)</option>
+              <option value="8ª División: Sub‑15 Masculino (Liga Profesional de AFA)">8ª División: Sub‑15 Masculino (Liga Profesional de AFA)</option>
+              <option value="9ª División: Sub‑14 Masculino (Liga Profesional de AFA)">9ª División: Sub‑14 Masculino (Liga Profesional de AFA)</option>
+              <option value="4ª División: Sub‑20 Masculino (Liga Santiagueña de Fútbol)">4ª División: Sub‑20 Masculino (Liga Santiagueña de Fútbol)</option>
+              <option value="5ª División: Sub‑18 Masculino (Liga Santiagueña de Fútbol)">5ª División: Sub‑18 Masculino (Liga Santiagueña de Fútbol)</option>
+              <option value="6ª División: Sub‑17 Masculino (Liga Santiagueña de Fútbol)">6ª División: Sub‑17 Masculino (Liga Santiagueña de Fútbol)</option>
+              <option value="7ª División: Sub‑16 Masculino (Liga Santiagueña de Fútbol)">7ª División: Sub‑16 Masculino (Liga Santiagueña de Fútbol)</option>
+              <option value="8ª División: Sub‑15 Masculino (Liga Santiagueña de Fútbol)">8ª División: Sub‑15 Masculino (Liga Santiagueña de Fútbol)</option>
+              <option value="9ª División: Sub‑14 Masculino (Liga Santiagueña de Fútbol)">9ª División: Sub‑14 Masculino (Liga Santiagueña de Fútbol)</option>
+              <option value="Sub‑13 Femenino (Liga Santiagueña de Fútbol)">Sub‑13 Femenino (Liga Santiagueña de Fútbol)</option>
+              <option value="Sub‑15 Femenino (Liga Santiagueña de Fútbol)">Sub‑15 Femenino (Liga Santiagueña de Fútbol)</option>
+              <option value="Sub‑17 Femenino (Liga Santiagueña de Fútbol)">Sub‑17 Femenino (Liga Santiagueña de Fútbol)</option>
+            </select>
           </div>
           {/* Campo de Estado (lista desplegable) */}
           <div>
@@ -299,6 +339,21 @@ const BuscarJugador = () => {
               <option value="">Todos</option>
               <option value="Alta">Alta</option>
               <option value="Baja">Baja</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="genero" className={labelClasses}>Género</label>
+            <select
+              name="genero"
+              id="genero"
+              value={searchFilters.genero || ""}
+              onChange={handleSearchFilterChange}
+              className={inputClasses}
+            >
+              <option value="">Todos</option>
+              <option value="Masculino">Masculino</option>
+              <option value="Femenino">Femenino</option>
+              <option value="Otro">Otro</option>
             </select>
           </div>
         </div>
@@ -396,69 +451,76 @@ const BuscarJugador = () => {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-blue-600">
               <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tl-lg">DNI</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Nombre</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Apellido</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Dirección</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Puesto</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Categoría</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Estado</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Ciudad</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Provincia</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Nacionalidad</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Fecha Nac.</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Edad</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Altura</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Peso</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Velocidad</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Obs. Físicas</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tr-lg">Acciones</th> {/* New column for actions */}
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tl-lg">DNI</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Nombre</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Apellido</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Dirección</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Ciudad</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Provincia/Estado</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Nacionalidad</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Fecha Nac.</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Edad</th> {/* Nueva columna */}
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Género</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tr-lg">Acciones</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {searchResults.map((jugador) => {
-                const ultimoFisico = Array.isArray(jugador.datosFisicos) && jugador.datosFisicos.length > 0
-                  ? jugador.datosFisicos[jugador.datosFisicos.length - 1]
-                  : null;
-                return (
-                  <tr key={jugador.id_jugador} className="hover:bg-gray-50 transition duration-150 ease-in-out">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.dni}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nombre}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.apellido}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.direccion || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.posicion || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.categoria || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      {renderStatus(jugador)} {/* Use helper for consistent rendering */}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.ciudad || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.provincia || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nacionalidad || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.fecha_nacimiento ? jugador.fecha_nacimiento.split('T')[0] : "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.edad ?? calcularEdad(jugador.fecha_nacimiento)}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{ultimoFisico?.altura || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{ultimoFisico?.peso || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{ultimoFisico?.velocidad || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{ultimoFisico?.observaciones || "N/A"}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <button
-                        onClick={() => handleSelectPlayerForStatus(jugador)}
-                        className="text-blue-600 hover:text-blue-900 font-semibold mr-3"
-                      >
-                        Gestionar Estado
-                      </button>
-                      <button
-                        onClick={() => handleDeletePlayer(jugador)}
-                        className="text-red-600 hover:text-red-900 font-semibold"
-                      >
-                        Eliminar
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+              {searchResultsOrdenados.map((jugador) => (
+                <tr key={jugador.id_jugador} className="hover:bg-gray-50 transition duration-150 ease-in-out">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.dni}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nombre}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.apellido}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.direccion || "N/A"}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.ciudad || "N/A"}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.provincia || "N/A"}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nacionalidad || "N/A"}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.fecha_nacimiento ? jugador.fecha_nacimiento.split('T')[0] : "N/A"}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{calcularEdad(jugador.fecha_nacimiento)}</td> {/* Edad */}
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.genero || "N/A"}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium flex gap-2">
+                    <button
+                      onClick={() => handleSelectPlayerForStatus(jugador)}
+                      className="px-3 py-1 bg-blue-100 text-blue-700 border border-blue-300 rounded hover:bg-blue-600 hover:text-white transition"
+                      title="Gestionar Estado"
+                    >
+                      Gestionar Estado
+                    </button>
+                    <button
+                      onClick={() => handleDeletePlayer(jugador)}
+                      className="px-3 py-1 bg-red-100 text-red-700 border border-red-300 rounded hover:bg-red-600 hover:text-white transition"
+                      title="Eliminar"
+                    >
+                      Eliminar
+                    </button>
+                    <button
+                      onClick={() => {
+                        setSelectedPlayer(jugador);
+                        setActiveSection("tecnicos");
+                      }}
+                      className="px-3 py-1 bg-green-100 text-green-700 border border-green-300 rounded hover:bg-green-600 hover:text-white transition"
+                      title="Ver Detalles"
+                    >
+                      Ver Detalles
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Player Details (Conditionally rendered) */}
+      {selectedPlayer && !showStatusForm && (
+        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50">
+          <div className="relative p-4 bg-white w-full max-w-7xl mx-auto rounded-lg shadow-lg">
+            <JugadorDetalle
+              jugador={selectedPlayer}
+              onClose={() => setSelectedPlayer(null)}
+              activeSection={activeSection}
+              setActiveSection={setActiveSection}
+            />
+          </div>
         </div>
       )}
     </Layout>

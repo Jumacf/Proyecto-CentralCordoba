@@ -35,7 +35,6 @@ const Jugador = sequelize.define('Jugador', {
     type: DataTypes.STRING(50),
     allowNull: true,
   },
-  
   nro_afiliado: {
     type: DataTypes.BIGINT,
     allowNull: true,
@@ -84,7 +83,7 @@ const Jugador = sequelize.define('Jugador', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
-  id_personal: { // Relación con Personal
+  id_personal: {
     type: DataTypes.INTEGER,
     allowNull: false,
     references: {
@@ -106,31 +105,32 @@ const Jugador = sequelize.define('Jugador', {
   },
   nacionalidad: {
     type: DataTypes.STRING(50)
+  },
+  genero: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
   }
 }, {
   tableName: 'jugador',
-  timestamps: true,
+  timestamps: false
 });
+
+// Importa los modelos relacionados
+const FichaMedica = require('./ficha_medica');
+const FichaSocial = require('./ficha_social');
+const DatosFisicos = require('./datos_fisicos');
+
+// ASOCIACIONES SOLO AQUÍ
+Jugador.hasMany(FichaMedica, { as: 'fichasMedicas', foreignKey: 'id_jugador' });
+Jugador.hasMany(FichaSocial, { as: 'fichasSociales', foreignKey: 'id_jugador' });
+Jugador.hasMany(DatosFisicos, { as: 'datosFisicos', foreignKey: 'id_jugador' });
+
+FichaMedica.belongsTo(Jugador, { foreignKey: 'id_jugador' });
+FichaSocial.belongsTo(Jugador, { foreignKey: 'id_jugador' });
+DatosFisicos.belongsTo(Jugador, { foreignKey: 'id_jugador' });
 
 module.exports = Jugador;
 
-// Relación: Un jugador pertenece a un personal
-const Personal = require('./personal');
-Jugador.belongsTo(Personal, {
-  foreignKey: 'id_personal',
-  as: 'personal'
-});
-
-// Relación con DatosFisicos
-const DatosFisicos = require('./datos_fisicos');
-Jugador.hasMany(DatosFisicos, { foreignKey: 'id_jugador', as: 'datosFisicos' });
-
-// Relación con Partido a través de JugadorPartido
-const Partido = require('./partidos');
+// --- Relación con JugadorPartido después de exportar el modelo ---
 const JugadorPartido = require('./jugador_partido');
-Jugador.belongsToMany(Partido, {
-  through: JugadorPartido,
-  foreignKey: 'id_jugador',
-  otherKey: 'id_partido',
-  as: 'partidos'
-});
+Jugador.hasMany(JugadorPartido, { foreignKey: 'id_jugador' });

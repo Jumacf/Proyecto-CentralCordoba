@@ -8,9 +8,10 @@ const RegistrarJugador = () => {
     nombre: "",
     apellido: "",
     direccion: "",
-    ciudad: "",        
-    provincia: "",      
-    nacionalidad: "",   
+    ciudad: "",
+    provincia: "",
+    nacionalidad: "",
+    genero: "",
     posicion: "",
     fecha_nacimiento: "",
     grupo_sanguineo: "",
@@ -24,10 +25,7 @@ const RegistrarJugador = () => {
     tutor_dos: "",
     tel_tutor_dos: "",
     fecha_alta: "",
-    fecha_baja: "",
-    motivo_baja: "",
     id_personal: "",
-    // campos fisicos
     altura: "",
     peso: "",
     velocidad: "",
@@ -48,11 +46,19 @@ const RegistrarJugador = () => {
     setJugador({ ...jugador, [e.target.name]: e.target.value });
   };
 
+  const limpiarFechas = (datos) => {
+    const camposFecha = ['fecha_baja', 'fecha_alta', 'fecha_nacimiento'];
+    const limpio = { ...datos };
+    camposFecha.forEach(campo => {
+      if (!limpio[campo] || limpio[campo] === 'Invalid date') limpio[campo] = null;
+    });
+    return limpio;
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setMensaje("");
     try {
-      // Separa los datos físicos de los datos del jugador
       const {
         altura,
         peso,
@@ -61,39 +67,48 @@ const RegistrarJugador = () => {
         ...datosJugador
       } = jugador;
 
-      console.log(datosJugador); // Agrega esto antes del fetch a /api/jugadores
+      const datosJugadorLimpio = limpiarFechas(datosJugador);
 
-      // 1. Registrar jugador (sin datos físicos)
       const res = await fetch("http://localhost:3000/api/jugadores", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(datosJugador),
+        body: JSON.stringify(datosJugadorLimpio),
       });
 
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || "Error al registrar jugador");
+      let jugadorCreado;
+      try {
+        jugadorCreado = await res.json();
+      } catch {
+        jugadorCreado = {};
       }
 
-      const jugadorCreado = await res.json();
+      if (!res.ok) {
+        throw new Error(jugadorCreado.mensaje || jugadorCreado.error || "Error al registrar jugador");
+      }
 
-      // 2. Registrar datos físicos usando el id_jugador devuelto
+      if (!jugadorCreado || !jugadorCreado.jugador || !jugadorCreado.jugador.id_jugador) {
+        throw new Error("No se pudo registrar el jugador correctamente.");
+      }
+
+      const datosFisicos = {
+        id_jugador: jugadorCreado.jugador.id_jugador,
+        altura: altura === "" ? null : Number(altura),
+        peso: peso === "" ? null : Number(peso),
+        velocidad: velocidad === "" ? null : Number(velocidad),
+        observaciones: observaciones || null,
+        fecha_registro: jugador.fecha_alta || null,
+      };
+
       const resFisicos = await fetch("http://localhost:3000/api/datos_fisicos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id_jugador: jugadorCreado.jugador.id_jugador,
-          altura,
-          peso,
-          velocidad,
-          observaciones,
-          fecha_registro: datosJugador.fecha_alta,
-        }),
+        body: JSON.stringify(datosFisicos),
       });
 
+      const respuestaFisicos = await resFisicos.json();
+
       if (!resFisicos.ok) {
-        const errorData = await resFisicos.json();
-        throw new Error(errorData.message || "Error al registrar datos físicos");
+        throw new Error(respuestaFisicos.message || "Error al registrar datos físicos");
       }
 
       setMensaje("¡Jugador y datos físicos registrados correctamente!");
@@ -102,9 +117,10 @@ const RegistrarJugador = () => {
         nombre: "",
         apellido: "",
         direccion: "",
-        ciudad: "",         // <-- Nuevo campo
-        provincia: "",      // <-- Nuevo campo
-        nacionalidad: "",   // <-- Nuevo campo
+        ciudad: "",
+        provincia: "",
+        nacionalidad: "",
+        genero: "",
         posicion: "",
         fecha_nacimiento: "",
         grupo_sanguineo: "",
@@ -149,47 +165,60 @@ const RegistrarJugador = () => {
 
   return (
     <Layout>
-      <div className="max-w-3xl mx-auto p-6 bg-white shadow-lg rounded-lg my-8">
+      <div className="max-w-6xl mx-auto p-6 bg-white shadow-lg rounded-lg my-8">
         <h1 className="text-2xl font-extrabold text-gray-900 mb-6 text-center">
           Registrar Nuevo Jugador
         </h1>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Datos personales y sociales */}
+        <form onSubmit={handleSubmit} className="space-y-8">
+
+          {/* --- DATOS PERSONALES DEL JUGADOR --- */}
+          <h2 className="text-lg font-bold text-gray-800 mt-4 mb-2">1. Datos Personales</h2>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div>
-              <label className={labelClasses}>DNI</label>
-              <input type="number" name="dni" value={jugador.dni} onChange={handleChange} className={inputClasses} />
-            </div>
-            <div>
-              <label className={labelClasses}>Nombre</label>
-              <input type="text" name="nombre" value={jugador.nombre} onChange={handleChange} className={inputClasses} />
-            </div>
-            <div>
-              <label className={labelClasses}>Apellido</label>
-              <input type="text" name="apellido" value={jugador.apellido} onChange={handleChange} className={inputClasses} />
-            </div>
-            <div>
-              <label className={labelClasses}>Dirección</label>
-              <input type="text" name="direccion" value={jugador.direccion} onChange={handleChange} className={inputClasses} />
-            </div>
-            <div>
-              <label className={labelClasses}>Ciudad</label>
+              <label className={labelClasses}>Nombre*</label>
               <input
                 type="text"
-                name="ciudad"
-                value={jugador.ciudad}
+                name="nombre"
+                value={jugador.nombre}
                 onChange={handleChange}
                 className={inputClasses}
+                placeholder="Nombre"
+                required
               />
             </div>
             <div>
-              <label className={labelClasses}>Provincia/Estado</label>
+              <label className={labelClasses}>Apellido*</label>
               <input
                 type="text"
-                name="provincia"
-                value={jugador.provincia}
+                name="apellido"
+                value={jugador.apellido}
                 onChange={handleChange}
                 className={inputClasses}
+                placeholder="Apellido"
+                required
+              />
+            </div>
+            <div>
+              <label className={labelClasses}>DNI*</label>
+              <input
+                type="number"
+                name="dni"
+                value={jugador.dni}
+                onChange={handleChange}
+                className={inputClasses}
+                placeholder="DNI"
+                required
+              />
+            </div>
+            <div>
+              <label className={labelClasses}>Fecha de Nacimiento*</label>
+              <input
+                type="date"
+                name="fecha_nacimiento"
+                value={jugador.fecha_nacimiento}
+                onChange={handleChange}
+                className={inputClasses}
+                required
               />
             </div>
             <div>
@@ -200,40 +229,91 @@ const RegistrarJugador = () => {
                 value={jugador.nacionalidad}
                 onChange={handleChange}
                 className={inputClasses}
+                placeholder="Nacionalidad"
               />
             </div>
             <div>
-              <label className={labelClasses}>Posición</label>
-              <input type="text" name="posicion" value={jugador.posicion} onChange={handleChange} className={inputClasses} />
-            </div>
-            <div>
-              <label className={labelClasses}>Fecha de Nacimiento</label>
-              <input type="date" name="fecha_nacimiento" value={jugador.fecha_nacimiento} onChange={handleChange} className={inputClasses} />
+              <label className={labelClasses}>Pierna Hábil*</label>
+              <select
+                name="pierna_habil"
+                value={jugador.pierna_habil}
+                onChange={handleChange}
+                className={inputClasses}
+                required
+              >
+                <option value="">Seleccione...</option>
+                <option value="Derecha">Derecha</option>
+                <option value="Izquierda">Izquierda</option>
+                <option value="Ambas">Ambas</option>
+              </select>
             </div>
             <div>
               <label className={labelClasses}>Grupo Sanguíneo</label>
-              <input type="text" name="grupo_sanguineo" value={jugador.grupo_sanguineo} onChange={handleChange} className={inputClasses} />
+              <select
+                name="grupo_sanguineo"
+                value={jugador.grupo_sanguineo || ""}
+                onChange={handleChange}
+                className={inputClasses}
+                required
+              >
+                <option value="">Seleccione...</option>
+                <option value="0+">0+</option>
+                <option value="0-">0-</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+              </select>
             </div>
             <div>
-              <label className={labelClasses}>Nro. Afiliado</label>
-              <input type="number" name="nro_afiliado" value={jugador.nro_afiliado} onChange={handleChange} className={inputClasses} />
+              <label className={labelClasses}>Género</label>
+              <select
+                name="genero"
+                value={jugador.genero || ""}
+                onChange={handleChange}
+                className={inputClasses}
+                required
+              >
+                <option value="">Seleccione...</option>
+                <option value="Masculino">Masculino</option>
+                <option value="Femenino">Femenino</option>
+                <option value="Otro">Otro</option>
+              </select>
             </div>
+            <div>
+              <label className={labelClasses}>Dirección</label>
+              <input type="text" name="direccion" value={jugador.direccion} onChange={handleChange} className={inputClasses} />
+            </div>
+            <div>
+              <label className={labelClasses}>Ciudad</label>
+              <input type="text" name="ciudad" value={jugador.ciudad} onChange={handleChange} className={inputClasses} />
+            </div>
+            <div>
+              <label className={labelClasses}>Provincia/Estado</label>
+              <input type="text" name="provincia" value={jugador.provincia} onChange={handleChange} className={inputClasses} />
+            </div>
+            <div></div>
+          </div>
+
+          {/* --- DATOS DE LA OBRA SOCIAL --- */}
+          <h2 className="text-lg font-bold text-gray-800 mt-4 mb-2">Datos de la obra social</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className={labelClasses}>Obra Social</label>
               <input type="text" name="obra_social" value={jugador.obra_social} onChange={handleChange} className={inputClasses} />
             </div>
             <div>
-              <label className={labelClasses}>Pierna Hábil</label>
-              <input type="text" name="pierna_habil" value={jugador.pierna_habil} onChange={handleChange} className={inputClasses} />
+              <label className={labelClasses}>Nro. Afiliado</label>
+              <input type="number" name="nro_afiliado" value={jugador.nro_afiliado} onChange={handleChange} className={inputClasses} />
             </div>
-            <div>
-              <label className={labelClasses}>Categoría</label>
-              <input type="text" name="categoria" value={jugador.categoria} onChange={handleChange} className={inputClasses} />
-            </div>
-            <div>
-              <label className={labelClasses}>Contacto</label>
-              <input type="text" name="contacto" value={jugador.contacto} onChange={handleChange} className={inputClasses} />
-            </div>
+            <div></div>
+          </div>
+
+          {/* --- DATOS DEL TUTOR --- */}
+          <h2 className="text-lg font-bold text-gray-800 mt-4 mb-2">Datos del tutor</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className={labelClasses}>Tutor 1</label>
               <input type="text" name="tutor_uno" value={jugador.tutor_uno} onChange={handleChange} className={inputClasses} />
@@ -251,93 +331,117 @@ const RegistrarJugador = () => {
               <input type="text" name="tel_tutor_dos" value={jugador.tel_tutor_dos} onChange={handleChange} className={inputClasses} />
             </div>
             <div>
-              <label className={labelClasses}>Fecha de Baja</label>
-              <input type="date" name="fecha_baja" value={jugador.fecha_baja} onChange={handleChange} className={inputClasses} />
+              <label className={labelClasses}>Contacto</label>
+              <input type="text" name="contacto" value={jugador.contacto} onChange={handleChange} className={inputClasses} />
             </div>
-            <div>
-              <label className={labelClasses}>Motivo de Baja</label>
-              <input type="text" name="motivo_baja" value={jugador.motivo_baja} onChange={handleChange} className={inputClasses} />
-            </div>
+            <div></div>
+          </div>
 
-            {/* Subtítulo de datos físicos */}
-            <h2 className="text-lg font-bold text-gray-800 mt-8 mb-2 md:col-span-3">Datos Físicos</h2>
-
+          {/* --- DATOS TÉCNICOS --- */}
+          <h2 className="text-lg font-bold text-gray-800 mt-4 mb-2">Datos técnicos</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className={labelClasses}>Altura (cm)</label>
-              <input
-                type="number"
-                name="altura"
-                value={jugador.altura}
-                onChange={handleChange}
-                className={inputClasses}
-                min="0"
-                step="0.01"
-              />
-            </div>
-            <div>
-              <label className={labelClasses}>Peso (kg)</label>
-              <input
-                type="number"
-                name="peso"
-                value={jugador.peso}
-                onChange={handleChange}
-                className={inputClasses}
-                min="0"
-                step="0.01"
-              />
-            </div>
-            <div>
-              <label className={labelClasses}>Velocidad (m/s)</label>
-              <input
-                type="number"
-                name="velocidad"
-                value={jugador.velocidad}
-                onChange={handleChange}
-                className={inputClasses}
-                min="0"
-                step="0.01"
-              />
-            </div>
-            <div className="md:col-span-3">
-              <label className={labelClasses}>Observaciones</label>
-              <textarea
-                name="observaciones"
-                value={jugador.observaciones}
-                onChange={handleChange}
-                className={inputClasses}
-                rows={2}
-              />
-            </div>
-
-            {/* Al final: fecha de alta y personal que registra */}
-            <div>
-              <label className={labelClasses}>Fecha de Alta (Registro)</label>
-              <input
-                type="date"
-                name="fecha_alta"
-                value={jugador.fecha_alta}
-                onChange={handleChange}
-                className={inputClasses}
-              />
-            </div>
-            <div>
-              <label className={labelClasses}>Personal que registra</label>
+              <label className={labelClasses}>Posición</label>
               <select
-                name="id_personal"
-                value={jugador.id_personal}
+                name="posicion"
+                value={jugador.posicion}
                 onChange={handleChange}
                 className={inputClasses}
                 required
               >
                 <option value="">Seleccione...</option>
+                <option value="Arquero">Arquero</option>
+                <option value="Lateral derecho">Lateral derecho</option>
+                <option value="Lateral izquierdo">Lateral izquierdo</option>
+                <option value="Defensa central">Defensa central</option>
+                <option value="Líbero">Líbero</option>
+                <option value="Carrilero derecho">Carrilero derecho</option>
+                <option value="Carrilero izquierdo">Carrilero izquierdo</option>
+                <option value="Mediocentro defensivo">Mediocentro defensivo</option>
+                <option value="Volante mixto">Volante mixto</option>
+                <option value="Interior derecho">Interior derecho</option>
+                <option value="Interior izquierdo">Interior izquierdo</option>
+                <option value="Enganche">Enganche</option>
+                <option value="Extremo derecho">Extremo derecho</option>
+                <option value="Extremo izquierdo">Extremo izquierdo</option>
+                <option value="Delantero centro">Delantero centro</option>
+                <option value="Segundo delantero">Segundo delantero</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelClasses}>Pierna Hábil</label>
+              <select
+                name="pierna_habil"
+                value={jugador.pierna_habil}
+                onChange={handleChange}
+                className={inputClasses}
+                required
+              >
+                <option value="">Seleccione...</option>
+                <option value="Derecha">Derecha</option>
+                <option value="Izquierda">Izquierda</option>
+                <option value="Ambas">Ambas</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelClasses}>Categoría</label>
+              <select
+                name="categoria"
+                value={jugador.categoria}
+                onChange={handleChange}
+                className={inputClasses}
+                required
+              >
+                <option value="">Seleccione...</option>
+                <option value="4ª División: Sub‑20 Masculino (Liga Profesional de AFA)">4ª División: Sub‑20 Masculino (Liga Profesional de AFA)</option>
+                <option value="5ª División: Sub‑18 Masculino (Liga Profesional de AFA)">5ª División: Sub‑18 Masculino (Liga Profesional de AFA)</option>
+                <option value="6ª División: Sub‑17 Masculino (Liga Profesional de AFA)">6ª División: Sub‑17 Masculino (Liga Profesional de AFA)</option>
+                <option value="7ª División: Sub‑16 Masculino (Liga Profesional de AFA)">7ª División: Sub‑16 Masculino (Liga Profesional de AFA)</option>
+                <option value="8ª División: Sub‑15 Masculino (Liga Profesional de AFA)">8ª División: Sub‑15 Masculino (Liga Profesional de AFA)</option>
+                <option value="9ª División: Sub‑14 Masculino (Liga Profesional de AFA)">9ª División: Sub‑14 Masculino (Liga Profesional de AFA)</option>
+                <option value="4ª División: Sub‑20 Masculino (Liga Santiagueña de Fútbol)">4ª División: Sub‑20 Masculino (Liga Santiagueña de Fútbol)</option>
+                <option value="5ª División: Sub‑18 Masculino (Liga Santiagueña de Fútbol)">5ª División: Sub‑18 Masculino (Liga Santiagueña de Fútbol)</option>
+                <option value="6ª División: Sub‑17 Masculino (Liga Santiagueña de Fútbol)">6ª División: Sub‑17 Masculino (Liga Santiagueña de Fútbol)</option>
+                <option value="7ª División: Sub‑16 Masculino (Liga Santiagueña de Fútbol)">7ª División: Sub‑16 Masculino (Liga Santiagueña de Fútbol)</option>
+                <option value="8ª División: Sub‑15 Masculino (Liga Santiagueña de Fútbol)">8ª División: Sub‑15 Masculino (Liga Santiagueña de Fútbol)</option>
+                <option value="9ª División: Sub‑14 Masculino (Liga Santiagueña de Fútbol)">9ª División: Sub‑14 Masculino (Liga Santiagueña de Fútbol)</option>
+                <option value="Sub‑13 Femenino (Liga Santiagueña de Fútbol)">Sub‑13 Femenino (Liga Santiagueña de Fútbol)</option>
+                <option value="Sub‑15 Femenino (Liga Santiagueña de Fútbol)">Sub‑15 Femenino (Liga Santiagueña de Fútbol)</option>
+                <option value="Sub‑17 Femenino (Liga Santiagueña de Fútbol)">Sub‑17 Femenino (Liga Santiagueña de Fútbol)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* --- DATOS FÍSICOS --- */}
+          <h2 className="text-lg font-bold text-gray-800 mt-4 mb-2">Datos físicos</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className={labelClasses}>Altura (cm)</label>
+              <input type="number" name="altura" value={jugador.altura} onChange={handleChange} className={inputClasses} min="0" step="0.01" />
+            </div>
+            <div>
+              <label className={labelClasses}>Peso (kg)</label>
+              <input type="number" name="peso" value={jugador.peso} onChange={handleChange} className={inputClasses} min="0" step="0.01" />
+            </div>
+            <div className="md:col-span-3">
+              <label className={labelClasses}>Observaciones</label>
+              <textarea name="observaciones" value={jugador.observaciones} onChange={handleChange} className={inputClasses} rows={2} />
+            </div>
+          </div>
+
+          {/* --- REGISTRO --- */}
+          <h2 className="text-lg font-bold text-gray-800 mt-4 mb-2">Registro</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className={labelClasses}>Fecha de Alta (Registro)</label>
+              <input type="date" name="fecha_alta" value={jugador.fecha_alta} onChange={handleChange} className={inputClasses} />
+            </div>
+            <div>
+              <label className={labelClasses}>Personal que registra</label>
+              <select name="id_personal" value={jugador.id_personal} onChange={handleChange} className={inputClasses} required>
+                <option value="">Seleccione...</option>
                 {personalList
-                  .filter(
-                    (p) =>
-                      p.nombre !== "SinNombre" &&
-                      p.apellido !== "SinApellido" &&
-                      p.nombre &&
-                      p.apellido
-                  )
+                  .filter((p) => p.nombre !== "SinNombre" && p.apellido !== "SinApellido" && p.nombre && p.apellido)
                   .map((p) => (
                     <option key={p.id_personal} value={p.id_personal}>
                       {p.nombre} {p.apellido} ({p.tipo_personal})
@@ -345,7 +449,9 @@ const RegistrarJugador = () => {
                   ))}
               </select>
             </div>
+            <div></div>
           </div>
+
           <button
             type="submit"
             className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-md"

@@ -37,10 +37,10 @@ const JugadorPartido = sequelize.define('JugadorPartido', {
     allowNull: true,
   },
   observacion: {
-    type: DataTypes.TEXT,
+    type: DataTypes.STRING,
     allowNull: true,
   },
-  goles: { // <--- NUEVA COLUMNA
+  goles: {
     type: DataTypes.INTEGER,
     allowNull: true,
     defaultValue: 0,
@@ -52,6 +52,6 @@ const JugadorPartido = sequelize.define('JugadorPartido', {
 
 module.exports = JugadorPartido;
 
-// Relación con el modelo Jugador
+// --- Relación después de exportar el modelo ---
 const Jugador = require('./jugador');
-JugadorPartido.belongsTo(Jugador, { foreignKey: 'id_jugador', as: 'jugador' });
+JugadorPartido.belongsTo(Jugador, { foreignKey: 'id_jugador' });

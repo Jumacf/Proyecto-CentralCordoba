@@ -20,8 +20,12 @@ const Aspirante = sequelize.define('Aspirante', {
     type: DataTypes.STRING(20),
     allowNull: true,
   },
-  localidad: {
+  ciudad: {
     type: DataTypes.STRING(20),
+    allowNull: true,
+  },
+  club: {
+    type: DataTypes.STRING(50),
     allowNull: true,
   },
   dni: {
@@ -37,6 +41,22 @@ const Aspirante = sequelize.define('Aspirante', {
     allowNull: true,
   },
   estado: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
+  },
+  nacionalidad: {
+    type: DataTypes.STRING(30),
+    allowNull: true,
+  },
+  observaciones: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+  },
+  posicion: {
+    type: DataTypes.STRING(30),
+    allowNull: true,
+  },
+  genero: {
     type: DataTypes.STRING(20),
     allowNull: true,
   }

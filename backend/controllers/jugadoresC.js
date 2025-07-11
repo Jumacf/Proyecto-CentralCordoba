@@ -1,14 +1,24 @@
 const { Op, fn, col, where } = require('sequelize');
+const sequelize = require('../db/test-db'); // <-- AGREGA ESTA LÍNEA
 const Jugador = require('../models/jugador');
 const DatosFisicos = require('../models/datos_fisicos');
+const FichaSocial = require('../models/ficha_social');
+const FichaMedica = require('../models/ficha_medica');
 
 // Función para registrar un jugador (implementación básica)
 async function registrarJugador(req, res) {
   try {
-    // Guarda todos los campos recibidos en req.body
-    const nuevoJugador = await Jugador.create(req.body);
-    res.status(201).json(nuevoJugador);
+    const data = { ...req.body };
+    // Lista de todos los campos de tipo fecha en tu modelo
+    const camposFecha = ['fecha_baja', 'fecha_alta', 'fecha_nacimiento'];
+    camposFecha.forEach(campo => {
+      if (!data[campo] || data[campo] === '' || data[campo] === 'Invalid date') data[campo] = null;
+    });
+
+    const nuevoJugador = await Jugador.create(data);
+    res.status(201).json({ jugador: nuevoJugador });
   } catch (error) {
+    console.error(error);
     res.status(500).json({ mensaje: 'Error al registrar jugador', error: error.message });
   }
 }
@@ -19,10 +29,11 @@ async function obtenerJugadorPorDni(req, res) {
     const { dni } = req.params;
     const jugador = await Jugador.findOne({
       where: { dni },
-      include: [{
-        model: DatosFisicos,
-        as: 'datosFisicos'
-      }]
+      include: [
+        { model: DatosFisicos, as: 'datosFisicos' },
+        { model: FichaSocial, as: 'fichasSociales' },
+        { model: FichaMedica, as: 'fichasMedicas' }
+      ]
     });
     if (!jugador) {
       return res.status(404).json({ mensaje: 'Jugador no encontrado' });
@@ -37,6 +48,8 @@ async function obtenerJugadorPorDni(req, res) {
 async function buscarJugadores(req, res) {
   console.log("Llega a buscarJugadores");
   try {
+    console.log("Query params recibidos:", req.query);
+
     const { query } = req.query;
 
     let condicionesJugador = {};
@@ -56,23 +69,37 @@ async function buscarJugadores(req, res) {
         posicion,
         pierna_habil,
         fecha_nacimiento,
-        categoria
+        categoria,
+        genero
       } = req.query;
 
       if (apellido) condicionesJugador.apellido = { [Op.like]: `%${apellido}%` };
       if (dni) condicionesJugador.dni = dni;
-      if (posicion) condicionesJugador.posicion = { [Op.like]: `%${posicion}%` };
+      if (posicion && posicion !== "null" && posicion !== "undefined") {
+        condicionesJugador.posicion = { [Op.like]: `%${posicion}%` };
+      }
       if (pierna_habil) condicionesJugador.pierna_habil = { [Op.like]: `%${pierna_habil}%` };
       if (fecha_nacimiento) condicionesJugador.fecha_nacimiento = fecha_nacimiento;
       if (categoria) condicionesJugador.categoria = { [Op.like]: `%${categoria}%` };
+      if (genero && genero.trim() !== "") {
+        condicionesJugador.genero = sequelize.where(
+          sequelize.fn('LOWER', sequelize.fn('TRIM', sequelize.col('genero'))),
+          '=',
+          genero.trim().toLowerCase()
+        );
+      }
     }
+
+    // después de construir condicionesJugador:
+    console.log("Condiciones Sequelize:", condicionesJugador);
 
     const jugadores = await Jugador.findAll({
       where: condicionesJugador,
-      include: [{
-        model: DatosFisicos,
-        as: 'datosFisicos'
-      }]
+      include: [
+        { model: DatosFisicos, as: 'datosFisicos' },
+        { model: FichaSocial, as: 'fichasSociales' },
+        { model: FichaMedica, as: 'fichasMedicas' }
+      ]
     });
 
     // Agregar la edad calculada a cada jugador
@@ -95,6 +122,7 @@ async function buscarJugadores(req, res) {
 
     res.status(200).json(jugadoresConEdad);
   } catch (error) {
+    console.error("Error en buscarJugadores:", error);
     res.status(500).json({ mensaje: 'Error al buscar jugadores', error: error.message });
   }
 }
@@ -121,7 +149,11 @@ async function actualizarJugador(req, res) {
     const [actualizados] = await Jugador.update(req.body, { where: { id_jugador } });
     if (actualizados) {
       const jugadorActualizado = await Jugador.findByPk(id_jugador, {
-        include: [{ model: DatosFisicos, as: 'datosFisicos' }]
+        include: [
+          { model: DatosFisicos, as: 'datosFisicos' },
+          { model: FichaSocial, as: 'fichasSociales' },
+          { model: FichaMedica, as: 'fichasMedicas' }
+        ]
       });
       res.status(200).json(jugadorActualizado);
     } else {

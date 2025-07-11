@@ -37,10 +37,12 @@ async function buscarAspirantes(req, res) {
             nombre,
             apellido,
             provincia,
-            localidad,
+            ciudad,        // <--- nuevo
+            club,          // <--- nuevo
+            nacionalidad,  // <--- nuevo
             dni,
             estado,
-            fecha_nacimiento 
+            fecha_nacimiento
         } = req.query;
 
         const condiciones = {};
@@ -48,10 +50,12 @@ async function buscarAspirantes(req, res) {
         if (nombre) condiciones.nombre = { [Op.like]: `%${nombre}%` };
         if (apellido) condiciones.apellido = { [Op.like]: `%${apellido}%` };
         if (provincia) condiciones.provincia = { [Op.like]: `%${provincia}%` };
-        if (localidad) condiciones.localidad = { [Op.like]: `%${localidad}%` };
+        if (ciudad) condiciones.ciudad = { [Op.like]: `%${ciudad}%` }; // nuevo
+        if (club) condiciones.club = { [Op.like]: `%${club}%` };       // nuevo
+        if (nacionalidad) condiciones.nacionalidad = { [Op.like]: `%${nacionalidad}%` }; // nuevo
         if (dni) condiciones.dni = dni;
         if (estado) condiciones.estado = { [Op.like]: `%${estado}%` };
-        if (fecha_nacimiento) condiciones.fecha_nacimiento = fecha_nacimiento; 
+        if (fecha_nacimiento) condiciones.fecha_nacimiento = fecha_nacimiento;
 
 
         const aspirantes = await Aspirante.findAll({ where: condiciones });

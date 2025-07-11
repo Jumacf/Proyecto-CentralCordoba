@@ -243,6 +243,10 @@ const BuscarAspirante = () => {
                   <th scope="col" className={tableHeaderClasses}>Provincia</th>
                   <th scope="col" className={tableHeaderClasses}>Localidad</th>
                   <th scope="col" className={tableHeaderClasses}>Estado</th>
+                  <th className={tableHeaderClasses}>Club</th>
+                  <th className={tableHeaderClasses}>Ciudad</th>
+                  <th className={tableHeaderClasses}>Nacionalidad</th>
+                  <th className={tableHeaderClasses}>Observaciones</th>
                   <th scope="col" className={`${tableHeaderClasses} rounded-tr-lg`}>Fecha Nacimiento</th>
                 </tr>
               </thead>
@@ -255,6 +259,10 @@ const BuscarAspirante = () => {
                     <td className={tableCellClasses}>{asp.provincia || "N/A"}</td>
                     <td className={tableCellClasses}>{asp.localidad || "N/A"}</td>
                     <td className={tableCellClasses}>{asp.estado || "N/A"}</td>
+                    <td className={tableCellClasses}>{asp.club || "N/A"}</td>
+                    <td className={tableCellClasses}>{asp.ciudad || "N/A"}</td>
+                    <td className={tableCellClasses}>{asp.nacionalidad || "N/A"}</td>
+                    <td className={tableCellClasses}>{asp.observaciones || "N/A"}</td>
                     <td className={tableCellClasses}>{asp.fecha_nacimiento ? asp.fecha_nacimiento.slice(0, 10) : "N/A"}</td>
                   </tr>
                 ))}

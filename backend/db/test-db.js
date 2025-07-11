@@ -1,4 +1,4 @@
-// C:\Users\pc\proyecto-cacc\test-db.js
+// C:\Users\jumac\ProyectCentralCordoba\backend\config\db.js
 const { Sequelize } = require('sequelize');
 
 
