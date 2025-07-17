@@ -17,6 +17,10 @@ app.use(cors({
 }));
 app.use(express.json()); // Permite que Express lea JSON en el cuerpo de las peticiones
 
+// RUTA PARTIDOS y JUGADORES
+const jugadorPartidoRoutes = require('./routes/jugador_partidoRoutes');
+app.use('/api', jugadorPartidoRoutes);
+
 // RUTA JUGADOR
 const jugadorRoutes = require('./routes/jugadores');
 app.use('/api/jugadores', jugadorRoutes);
@@ -28,10 +32,6 @@ app.use('/api', aspirantesRoutes);
 // RUTA DATOS FISICOS
 const datosFisicosRoutes = require('./routes/datos_fisicosRoutes');
 app.use('/api', datosFisicosRoutes);
-
-// RUTA PARTIDOS y JUGADORES
-const jugadorPartidoRoutes = require('./routes/jugador_partidoRoutes');
-app.use('/api', jugadorPartidoRoutes);
 
 // RUTA PARTIDOS
 const partidosRoutes = require('./routes/partidosRoutes');

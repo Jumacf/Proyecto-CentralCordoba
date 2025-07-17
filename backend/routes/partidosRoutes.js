@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { buscarPartidos } = require('../controllers/partidosC');
 const Partido = require('../models/partidos');
 const JugadorPartido = require('../models/jugador_partido');
 const Jugador = require('../models/jugador');
@@ -16,20 +17,8 @@ router.get('/', async (req, res) => {
     }
 });
 
-// Buscar partidos por fecha, rival o ubicación
-router.get('/buscar', async (req, res) => {
-    const { fecha, rival, ubicacion } = req.query;
-    const where = {};
-    if (fecha) where.fecha = fecha;
-    if (rival) where.rival = rival;
-    if (ubicacion) where.ubicacion = ubicacion;
-    try {
-        const partidos = await Partido.findAll({ where });
-        res.json(partidos);
-    } catch (error) {
-        res.status(500).json({ error: 'Error al buscar partidos', detalle: error.message });
-    }
-});
+// Buscar partidos por filtros (usa el controlador)
+router.get('/buscar', buscarPartidos);
 
 // Crear un partido
 router.post('/', async (req, res) => {

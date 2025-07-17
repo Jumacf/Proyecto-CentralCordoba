@@ -1,12 +1,31 @@
 import React, { useState, useEffect, useRef } from "react";
 import Layout from "../components/Layout";
 
+const CATEGORIAS = [
+  "4ª División: Sub‑20 Masculino (Liga Profesional de AFA)",
+  "5ª División: Sub‑18 Masculino (Liga Profesional de AFA)",
+  "6ª División: Sub‑17 Masculino (Liga Profesional de AFA)",
+  "7ª División: Sub‑16 Masculino (Liga Profesional de AFA)",
+  "8ª División: Sub‑15 Masculino (Liga Profesional de AFA)",
+  "9ª División: Sub‑14 Masculino (Liga Profesional de AFA)",
+  "4ª División: Sub‑20 Masculino (Liga Santiagueña de Fútbol)",
+  "5ª División: Sub‑18 Masculino (Liga Santiagueña de Fútbol)",
+  "6ª División: Sub‑17 Masculino (Liga Santiagueña de Fútbol)",
+  "7ª División: Sub‑16 Masculino (Liga Santiagueña de Fútbol)",
+  "8ª División: Sub‑15 Masculino (Liga Santiagueña de Fútbol)",
+  "9ª División: Sub‑14 Masculino (Liga Santiagueña de Fútbol)",
+  "Sub‑13 Femenino (Liga Santiagueña de Fútbol)",
+  "Sub‑15 Femenino (Liga Santiagueña de Fútbol)",
+  "Sub‑17 Femenino (Liga Santiagueña de Fútbol)"
+];
+
 const GestionPartidos = () => {
   // Estados para filtros, partidos, formularios y participantes
   const [filtrosBusqueda, setFiltrosBusqueda] = useState({
     fecha: "",
-    equipoRival: "",
+    rival: "",
     ubicacion: "",
+    categoria: "",
   });
   const [resultadosBusqueda, setResultadosBusqueda] = useState([]);
   const [cargandoBusqueda, setCargandoBusqueda] = useState(false);
@@ -72,16 +91,45 @@ const GestionPartidos = () => {
   // Nuevo: Estado para la lista de todos los partidos
   const [partidosRegistrados, setPartidosRegistrados] = useState([]);
 
+  // Filtros adicionales
+  const [filtroCategoria, setFiltroCategoria] = useState("");
+  const [filtroEdad, setFiltroEdad] = useState("");
+
   // Paginación de jugadores
   const [paginaJugadores, setPaginaJugadores] = useState(1);
   const jugadoresPorPagina = 10;
 
-  const jugadoresPaginados = jugadores.slice(
+  const jugadoresFiltrados = jugadores.filter(j => {
+    let ok = true;
+    if (filtroCategoria && j.categoria !== filtroCategoria) ok = false;
+    if (filtroEdad) {
+      // Calcula la edad si tienes fecha_nacimiento
+      if (j.fecha_nacimiento) {
+        const nacimiento = new Date(j.fecha_nacimiento);
+        const hoy = new Date();
+        let edad = hoy.getFullYear() - nacimiento.getFullYear();
+        const m = hoy.getMonth() - nacimiento.getMonth();
+        if (m < 0 || (m === 0 && hoy.getDate() < nacimiento.getDate())) {
+          edad--;
+        }
+        if (edad !== Number(filtroEdad)) ok = false;
+      } else {
+        ok = false;
+      }
+    }
+    return ok;
+  });
+
+  const jugadoresPaginados = jugadoresFiltrados.slice(
     (paginaJugadores - 1) * jugadoresPorPagina,
     paginaJugadores * jugadoresPorPagina
   );
+  const totalPaginasJugadores = Math.ceil(jugadoresFiltrados.length / jugadoresPorPagina);
 
-  const totalPaginasJugadores = Math.ceil(jugadores.length / jugadoresPorPagina);
+  // Divide el array de jugadores paginados en dos mitades
+  const mitad = Math.ceil(jugadoresPaginados.length / 2);
+  const jugadoresIzquierda = jugadoresPaginados.slice(0, mitad);
+  const jugadoresDerecha = jugadoresPaginados.slice(mitad);
 
   // Cargar personal al montar
   useEffect(() => {
@@ -116,41 +164,33 @@ const GestionPartidos = () => {
 
   const realizarBusqueda = async () => {
     setMensajeBusqueda("");
-    setResultadosBusqueda([]);
     setCargandoBusqueda(true);
 
     const params = new URLSearchParams();
-    Object.entries(filtrosBusqueda).forEach(([key, value]) => {
-      if (key === "equipoRival" && value) {
-        params.append("rival", value); // <-- usa el nombre real del campo en tu modelo y DB
-      } else if (key === "ubicacion" && value) {
-        params.append("ubicacion", value);
-      } else if (value) {
-        params.append(key, value);
-      }
-    });
+    if (filtrosBusqueda.fecha) params.append("fecha", filtrosBusqueda.fecha);
+    if (filtrosBusqueda.rival) params.append("rival", filtrosBusqueda.rival);
+    if (filtrosBusqueda.ubicacion) params.append("ubicacion", filtrosBusqueda.ubicacion);
+    if (filtrosBusqueda.categoria) params.append("categoria", filtrosBusqueda.categoria);
 
-    if (Object.values(filtrosBusqueda).every((value) => value === "")) {
-      setCargandoBusqueda(false);
-      return;
-    }
-
-    try {
-      const res = await fetch(`http://localhost:3000/api/partidos/buscar?${params.toString()}`);
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || "Error al buscar partidos.");
-      }
-      const data = await res.json();
-      if (data.length === 0) {
-        setMensajeBusqueda("No se encontraron partidos que coincidan con los filtros.");
-      }
-      setResultadosBusqueda(data);
-    } catch (error) {
-      setMensajeBusqueda(`Error: ${error.message}`);
-    } finally {
-      setCargandoBusqueda(false);
-    }
+    fetch(`/api/partidos/buscar?${params.toString()}`)
+      .then(res => {
+        if (!res.ok) {
+          throw new Error("Error en la respuesta del servidor");
+        }
+        return res.json();
+      })
+      .then(data => {
+        setResultadosBusqueda(data);
+        if (data.length === 0) {
+          setMensajeBusqueda("No se encontraron partidos con los criterios de búsqueda.");
+        }
+      })
+      .catch(error => {
+        setMensajeBusqueda(`Error: ${error.message}`);
+      })
+      .finally(() => {
+        setCargandoBusqueda(false);
+      });
   };
 
   useEffect(() => {
@@ -192,11 +232,19 @@ const GestionPartidos = () => {
     setEstaAgregandoPartido(true);
     setMensajeAgregarPartido("");
 
+    // Unir los resultados en el formato que espera tu modelo, por ejemplo "2-1"
+    const resultado = `${nuevoPartido.resultado_cc || ""}-${nuevoPartido.resultado_rival || ""}`;
+
     try {
       const res = await fetch("http://localhost:3000/api/partidos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...nuevoPartido, id_personal: Number(personal), fecha_registro: fechaRegistro }),
+        body: JSON.stringify({
+          ...nuevoPartido,
+          resultado, // guarda el resultado unido
+          id_personal: Number(personal),
+          fecha_registro: fechaRegistro
+        }),
       });
 
       if (!res.ok) {
@@ -494,16 +542,18 @@ const GestionPartidos = () => {
                   </div>
                   <div>
                     <label htmlFor="categoria_nuevo" className={clasesLabel}>Categoría</label>
-                    <input
-                      type="text"
+                    <select
                       name="categoria"
-                      id="categoria_nuevo"
                       value={nuevoPartido.categoria}
                       onChange={handleChangeNuevoPartido}
                       className={clasesInput}
-                      maxLength="20"
                       required
-                    />
+                    >
+                      <option value="">Seleccione...</option>
+                      {CATEGORIAS.map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label htmlFor="ubicacion_nuevo" className={clasesLabel}>Ubicación</label>
@@ -520,15 +570,41 @@ const GestionPartidos = () => {
                   </div>
                   <div>
                     <label htmlFor="resultado_nuevo" className={clasesLabel}>Resultado</label>
-                    <input
-                      type="text"
-                      name="resultado"
-                      id="resultado_nuevo"
-                      value={nuevoPartido.resultado}
-                      onChange={handleChangeNuevoPartido}
-                      className={clasesInput}
-                      maxLength="10"
-                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        name="resultado_cc"
+                        id="resultado_cc"
+                        placeholder="Central Córdoba"
+                        maxLength="2"
+                        value={nuevoPartido.resultado_cc || ""}
+                        onChange={e =>
+                          setNuevoPartido({
+                            ...nuevoPartido,
+                            resultado_cc: e.target.value.replace(/[^0-9]/g, "")
+                          })
+                        }
+                        className={clasesInput + " w-24"}
+                        required
+                      />
+                      <span className="self-center font-bold">-</span>
+                      <input
+                        type="text"
+                        name="resultado_rival"
+                        id="resultado_rival"
+                        placeholder="Rival"
+                        maxLength="2"
+                        value={nuevoPartido.resultado_rival || ""}
+                        onChange={e =>
+                          setNuevoPartido({
+                            ...nuevoPartido,
+                            resultado_rival: e.target.value.replace(/[^0-9]/g, "")
+                          })
+                        }
+                        className={clasesInput + " w-24"}
+                        required
+                      />
+                    </div>
                   </div>
                   <div className="md:col-span-2">
                     <label htmlFor="observaciones_nuevo" className={clasesLabel}>Observaciones</label>
@@ -623,9 +699,9 @@ const GestionPartidos = () => {
                     <label htmlFor="equipoRival_filtro" className={clasesLabel}>Equipo Rival</label>
                     <input
                       type="text"
-                      name="equipoRival"
-                      id="equipoRival_filtro"
-                      value={filtrosBusqueda.equipoRival}
+                      name="rival"
+                      id="rival_filtro"
+                      value={filtrosBusqueda.rival}
                       onChange={handleChangeFiltroBusqueda}
                       className={clasesInput}
                     />
@@ -641,54 +717,49 @@ const GestionPartidos = () => {
                       className={clasesInput}
                     />
                   </div>
+                  <div>
+                    <label htmlFor="categoria_filtro" className={clasesLabel}>Categoría</label>
+                    <select
+                      name="categoria"
+                      id="categoria_filtro"
+                      value={filtrosBusqueda.categoria}
+                      onChange={handleChangeFiltroBusqueda}
+                      className={clasesInput}
+                    >
+                      <option value="">Todas</option>
+                      {CATEGORIAS.map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-                <div className="flex justify-end mt-4">
+                <div className="flex justify-end mt-4 gap-2">
                   <button
                     type="submit"
                     className="px-6 py-2 bg-[#a30815] text-white font-semibold rounded-md hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#a30815] transition duration-150 ease-in-out"
                   >
                     Buscar
                   </button>
+                  <button
+                    type="button"
+                    className="px-6 py-2 bg-gray-300 text-gray-800 font-semibold rounded-md hover:bg-gray-400 transition duration-150 ease-in-out"
+                    onClick={() => {
+                      setFiltrosBusqueda({
+                        fecha: "",
+                        rival: "",
+                        ubicacion: "",
+                        categoria: "",
+                      });
+                      setResultadosBusqueda([]);
+                      setMensajeBusqueda("");
+                    }}
+                  >
+                    Limpiar filtros
+                  </button>
                 </div>
               </form>
               {cargandoBusqueda && <p className="text-center text-indigo-600 mt-4">Cargando resultados...</p>}
               {mensajeBusqueda && <p className="text-center text-red-700 mt-4">{mensajeBusqueda}</p>}
-              {resultadosBusqueda.length > 0 && (
-                <div className="mt-6 border-t pt-4">
-                  <h3 className="text-xl font-bold text-gray-800 mb-3">Resultados de la Búsqueda:</h3>
-                  <ul className="space-y-4 max-h-96 overflow-y-auto pr-2">
-                    {resultadosBusqueda.map((partido) => (
-                      <li key={partido.id_partido} className="p-4 bg-gray-50 border border-gray-200 rounded-lg shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center">
-                        <div className="flex-grow mb-2 sm:mb-0">
-                          <p className="text-lg font-semibold text-gray-900">{partido.ubicacion}</p>
-                          <p className="text-sm text-gray-600">Fecha: {new Date(partido.fecha).toLocaleDateString()} - Hora: {partido.hora}</p>
-                          <p className="text-sm text-gray-600">Observaciones: {partido.observaciones}</p>
-                        </div>
-                        <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
-                          <button
-                            onClick={() => handleSeleccionarPartidoParaEditar(partido)}
-                            className="px-4 py-2 bg-yellow-500 text-white text-sm font-semibold rounded-md hover:bg-yellow-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 transition duration-150 ease-in-out"
-                          >
-                            Editar
-                          </button>
-                          <button
-                            onClick={() => handleGestionarParticipantes(partido)}
-                            className="px-4 py-2 bg-teal-500 text-white text-sm font-semibold rounded-md hover:bg-teal-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 transition duration-150 ease-in-out"
-                          >
-                            Participantes
-                          </button>
-                          <button
-                            onClick={() => handleEliminarPartido(partido.id_partido)}
-                            className="px-4 py-2 bg-red-600 text-white text-sm font-semibold rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition duration-150 ease-in-out"
-                          >
-                            Eliminar
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -707,7 +778,10 @@ const GestionPartidos = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {partidosRegistrados.map(partido => (
+                {(filtrosBusqueda.fecha || filtrosBusqueda.rival || filtrosBusqueda.ubicacion || filtrosBusqueda.categoria
+                  ? resultadosBusqueda
+                  : partidosRegistrados
+                ).map(partido => (
                   <tr key={partido.id_partido}>
                     <td className="px-6 py-4">{partido.fecha}</td>
                     <td className="px-6 py-4">{partido.rival}</td>
@@ -753,7 +827,7 @@ const GestionPartidos = () => {
         {modal.tipo === "detalle" && (
           <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
             <div className="bg-white p-8 rounded-lg shadow-lg max-w-2xl w-full">
-              <h2 className="text-2xl font-bold mb-4 text-blue-700">Detalles del Partido</h2>
+              <h2 className="text-2xl font-extrabold mb-4 text-[#a30815] drop-shadow">Detalles del Partido</h2>
               <div className="space-y-2 mb-4">
                 <p><b>Fecha:</b> {modal.partido.fecha}</p>
                 <p><b>Hora:</b> {modal.partido.hora}</p>
@@ -769,26 +843,26 @@ const GestionPartidos = () => {
               ) : participacionesPartido.length === 0 ? (
                 <p className="text-gray-500 italic">No hay jugadores registrados para este partido.</p>
               ) : (
-                <table className="min-w-full text-sm mb-4">
+                <table className="min-w-full text-base mb-4 border rounded shadow">
                   <thead>
-                    <tr className="bg-blue-100">
-                      <th className="px-2 py-1 text-left">Jugador</th>
-                      <th className="px-2 py-1">Goles</th>
-                      <th className="px-2 py-1">Asist.</th>
-                      <th className="px-2 py-1">Amarillas</th>
-                      <th className="px-2 py-1">Rojas</th>
-                      <th className="px-2 py-1">Observación</th>
+                    <tr className="bg-[#a30815] text-white">
+                      <th className="px-3 py-2 text-left font-semibold">Jugador</th>
+                      <th className="px-3 py-2 font-semibold">Goles</th>
+                      <th className="px-3 py-2 font-semibold">Asist.</th>
+                      <th className="px-3 py-2 font-semibold">Amarillas</th>
+                      <th className="px-3 py-2 font-semibold">Rojas</th>
+                      <th className="px-3 py-2 font-semibold">Observación</th>
                     </tr>
                   </thead>
                   <tbody>
                     {participacionesPartido.map((p) => (
                       <tr key={p.id_jugador_partido} className="border-b">
-                        <td className="px-2 py-1">{p.nombre} {p.apellido}</td>
-                        <td className="px-2 py-1 text-center">{p.goles}</td>
-                        <td className="px-2 py-1 text-center">{p.asistencia}</td>
-                        <td className="px-2 py-1 text-center">{p.amarilla}</td>
-                        <td className="px-2 py-1 text-center">{p.roja}</td>
-                        <td className="px-2 py-1">{p.observacion}</td>
+                        <td className="px-3 py-2 font-bold text-lg">{p.nombre} {p.apellido}</td>
+                        <td className="px-3 py-2 text-center">{p.goles}</td>
+                        <td className="px-3 py-2 text-center">{p.asistencia}</td>
+                        <td className="px-3 py-2 text-center">{p.amarilla}</td>
+                        <td className="px-3 py-2 text-center">{p.roja}</td>
+                        <td className="px-3 py-2">{p.observacion}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -796,7 +870,7 @@ const GestionPartidos = () => {
               )}
               <button
                 onClick={() => setModal({ tipo: null, partido: null })}
-                className="mt-6 px-4 py-2 bg-gray-400 hover:bg-gray-600 text-white rounded"
+                className="mt-6 px-6 py-2 bg-[#a30815] hover:bg-red-800 text-white font-semibold rounded-md transition"
               >
                 Cerrar
               </button>
@@ -805,11 +879,33 @@ const GestionPartidos = () => {
         )}
         {modal.tipo === "jugadores" && (
           <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-            <div className="bg-white w-full h-full max-w-5xl max-h-[95vh] p-4 sm:p-8 rounded-lg shadow-lg flex flex-col overflow-y-auto">
-              {/* Información del partido */}
-              <div className="mb-4 border-b pb-2">
-                <h2 className="text-2xl font-bold text-green-700 mb-2">Seleccionar jugadores y agregar sus datos en el partido</h2>
-                <div className="text-gray-700 text-sm flex flex-wrap gap-6">
+            <div
+              className="bg-white p-8 rounded-lg shadow-lg w-screen h-screen min-w-[350px] min-h-[300px] overflow-auto flex flex-col"
+              style={{
+                boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
+                border: "2px solid #a30815",
+                maxWidth: "100vw",
+                maxHeight: "100vh",
+                borderRadius: 0, // Quita el redondeo si quieres que sea full screen
+              }}
+            >
+              {/* Barra de color superior */}
+              <div className="h-2 w-full rounded-t-lg" style={{ background: "#a30815" }}></div>
+              {/* Título con fondo y borde de color */}
+              <div className="mb-4 border-b-4 pb-2" style={{ borderColor: "#a30815" }}>
+                <h2
+                  className="text-2xl font-bold mb-2 px-4 py-2 rounded-t"
+                  style={{
+                    background: "#a30815",
+                    color: "#fff",
+                    display: "inline-block",
+                    borderTopLeftRadius: "0.5rem",
+                    borderTopRightRadius: "0.5rem",
+                  }}
+                >
+                  Seleccionar jugadores y agregar sus datos en el partido
+                </h2>
+                <div className="text-gray-700 text-sm flex flex-wrap gap-6 mt-2">
                   <div><b>Rival:</b> {modal.partido?.rival}</div>
                   <div><b>Fecha:</b> {modal.partido?.fecha}</div>
                   <div><b>Hora:</b> {modal.partido?.hora}</div>
@@ -817,48 +913,148 @@ const GestionPartidos = () => {
                   <div><b>Categoría:</b> {modal.partido?.categoria}</div>
                 </div>
               </div>
-              {/* Selección de jugadores */}
+              {/* Filtros de jugadores */}
+              <div className="mb-8 p-4 bg-[#f8f8fa] border border-gray-200 rounded-lg shadow-sm">
+                <h3 className="text-lg font-bold text-[#a30815] mb-4">Filtrar jugadores</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">Categoría</label>
+                    <select
+                      className="mt-1 p-3 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-[#a30815] focus:border-[#a30815] sm:text-sm bg-white"
+                      value={filtroCategoria}
+                      onChange={e => {
+                        setFiltroCategoria(e.target.value);
+                        setPaginaJugadores(1);
+                      }}
+                    >
+                      <option value="">Todas</option>
+                      {[...new Set(jugadores.map(j => j.categoria).filter(Boolean))].map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-1">Edad</label>
+                    <input
+                      type="number"
+                      min={0}
+                      className="mt-1 p-3 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-[#a30815] focus:border-[#a30815] sm:text-sm bg-white"
+                      value={filtroEdad}
+                      onChange={e => {
+                        setFiltroEdad(e.target.value);
+                        setPaginaJugadores(1);
+                      }}
+                      placeholder="Edad"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      className="w-full px-4 py-3 bg-[#a30815] text-white font-semibold rounded-md shadow hover:bg-red-800 transition"
+                      onClick={() => {
+                        setFiltroCategoria("");
+                        setFiltroEdad("");
+                        setPaginaJugadores(1);
+                      }}
+                    >
+                      Limpiar filtros
+                    </button>
+                  </div>
+                </div>
+              </div>
+              {/* Listado de jugadores */}
               <div className="mb-6">
                 <h3 className="text-lg font-semibold text-gray-800 mb-2">Listado de jugadores</h3>
-                <ul className="max-h-48 overflow-y-auto border rounded p-2 bg-gray-50">
-                  {jugadoresPaginados.map(j => {
-                    const seleccionado = jugadoresSeleccionados.includes(j.id_jugador);
-                    return (
-                      <li key={j.id_jugador} className="flex items-center gap-2 py-1">
-                        <input
-                          type="checkbox"
-                          checked={seleccionado}
-                          onChange={() => {
-                            if (seleccionado) {
-                              setJugadoresSeleccionados(jugadoresSeleccionados.filter(id => id !== j.id_jugador));
-                              const nuevosDatos = { ...datosJugadoresPartido };
-                              delete nuevosDatos[j.id_jugador];
-                              setDatosJugadoresPartido(nuevosDatos);
-                            } else {
-                              setJugadoresSeleccionados([...jugadoresSeleccionados, j.id_jugador]);
-                            }
-                          }}
-                          className="accent-blue-600"
-                        />
-                        <span className="text-gray-900">{j.nombre} {j.apellido}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {/* Paginación */}
-                <div className="flex justify-center gap-2 mt-2">
-                  <button
-                    disabled={paginaJugadores === 1}
-                    onClick={() => setPaginaJugadores(paginaJugadores - 1)}
-                    className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-                  >Anterior</button>
-                  <span className="text-sm">Página {paginaJugadores} de {totalPaginasJugadores}</span>
-                  <button
-                    disabled={paginaJugadores === totalPaginasJugadores}
-                    onClick={() => setPaginaJugadores(paginaJugadores + 1)}
-                    className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-                  >Siguiente</button>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                  {/* Listado Izquierda */}
+                  <div className="border rounded bg-gray-50 p-4">
+                    <div className="grid grid-cols-3 font-bold mb-2">
+                      <span></span>
+                      <span>Nombre</span>
+                      <span>Apellido</span>
+                    </div>
+                    {jugadoresIzquierda.map(j => {
+                      const seleccionado = jugadoresSeleccionados.includes(j.id_jugador);
+                      return (
+                        <div key={j.id_jugador} className="grid grid-cols-3 items-center py-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (seleccionado) {
+                                setJugadoresSeleccionados(jugadoresSeleccionados.filter(id => id !== j.id_jugador));
+                                const nuevosDatos = { ...datosJugadoresPartido };
+                                delete nuevosDatos[j.id_jugador];
+                                setDatosJugadoresPartido(nuevosDatos);
+                              } else {
+                                setJugadoresSeleccionados([...jugadoresSeleccionados, j.id_jugador]);
+                              }
+                            }}
+                            className={`px-2 py-1 text-sm rounded font-bold transition w-24 ${
+                              seleccionado
+                                ? "bg-green-600 text-white hover:bg-green-700"
+                                : "bg-blue-600 text-white hover:bg-blue-700"
+                            }`}
+                          >
+                            {seleccionado ? "Quitar" : "Seleccionar"}
+                          </button>
+                          <span className="font-bold">{j.nombre}</span>
+                          <span className="font-bold">{j.apellido}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {/* Listado Derecha */}
+                  <div className="border rounded bg-gray-50 p-4">
+                    <div className="grid grid-cols-3 font-bold mb-2">
+                      <span></span>
+                      <span>Nombre</span>
+                      <span>Apellido</span>
+                    </div>
+                    {jugadoresDerecha.map(j => {
+                      const seleccionado = jugadoresSeleccionados.includes(j.id_jugador);
+                      return (
+                        <div key={j.id_jugador} className="grid grid-cols-3 items-center py-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (seleccionado) {
+                                setJugadoresSeleccionados(jugadoresSeleccionados.filter(id => id !== j.id_jugador));
+                                const nuevosDatos = { ...datosJugadoresPartido };
+                                delete nuevosDatos[j.id_jugador];
+                                setDatosJugadoresPartido(nuevosDatos);
+                              } else {
+                                setJugadoresSeleccionados([...jugadoresSeleccionados, j.id_jugador]);
+                              }
+                            }}
+                            className={`px-2 py-1 text-sm rounded font-bold transition w-24 ${
+                              seleccionado
+                                ? "bg-green-600 text-white hover:bg-green-700"
+                                : "bg-blue-600 text-white hover:bg-blue-700"
+                            }`}
+                          >
+                            {seleccionado ? "Quitar" : "Seleccionar"}
+                          </button>
+                          <span className="font-bold">{j.nombre}</span>
+                          <span className="font-bold">{j.apellido}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
+              </div>
+              {/* Paginación */}
+              <div className="flex justify-center gap-2 mt-2">
+                <button
+                  disabled={paginaJugadores === 1}
+                  onClick={() => setPaginaJugadores(paginaJugadores - 1)}
+                  className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+                >Anterior</button>
+                <span className="text-sm">Página {paginaJugadores} de {totalPaginasJugadores}</span>
+                <button
+                  disabled={paginaJugadores === totalPaginasJugadores}
+                  onClick={() => setPaginaJugadores(paginaJugadores + 1)}
+                  className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+                >Siguiente</button>
               </div>
               {/* Datos de los jugadores seleccionados */}
               <div className="mb-4">
@@ -940,21 +1136,6 @@ const GestionPartidos = () => {
                                 }
                               })
                             }}
-                            className="p-2 border rounded w-20"
-                          />
-                          <input
-                            type="text"
-                            placeholder="Observación"
-                            value={datosJugadoresPartido[j.id_jugador]?.observacion || ""}
-                            onChange={e =>
-                              setDatosJugadoresPartido({
-                                ...datosJugadoresPartido,
-                                [j.id_jugador]: {
-                                  ...datosJugadoresPartido[j.id_jugador],
-                                  observacion: e.target.value
-                                }
-                              })
-                            }
                             className="p-2 border rounded w-40"
                           />
                         </li>
@@ -965,7 +1146,12 @@ const GestionPartidos = () => {
               {/* Botones */}
               <div className="flex justify-end gap-2 mt-4">
                 <button
-                  className="px-6 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-md transition"
+                  className="px-6 py-2 font-semibold rounded-md transition"
+                  style={{
+                    background: "#a30815",
+                    color: "#fff",
+                    border: "2px solid #a30815"
+                  }}
                   onClick={async () => {
                     await fetch(`http://localhost:3000/api/partidos/${modal.partido.id_partido}/jugadores`, {
                       method: "POST",
@@ -1002,20 +1188,81 @@ const GestionPartidos = () => {
                   await fetch(`http://localhost:3000/api/partidos/${modal.partido.id_partido}`, {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(formularioPartido),
+                    body: JSON.stringify({
+                      fecha: formularioPartido.fecha,
+                      hora: formularioPartido.hora,
+                      ubicacion: formularioPartido.ubicacion,
+                      observaciones: formularioPartido.observaciones,
+                    }),
                   });
                   setModal({ tipo: null, partido: null });
                   recargarPartidos();
                 }}
-                className="space-y-3"
               >
-                <input type="date" name="fecha" value={formularioPartido.fecha} onChange={handleChangeFormularioPartido} className={clasesInput} />
-                <input type="time" name="hora" value={formularioPartido.hora} onChange={handleChangeFormularioPartido} className={clasesInput} />
-                <input type="text" name="ubicacion" value={formularioPartido.ubicacion} onChange={handleChangeFormularioPartido} className={clasesInput} placeholder="Ubicación" />
-                <textarea name="observaciones" value={formularioPartido.observaciones} onChange={handleChangeFormularioPartido} className={clasesInput} placeholder="Observaciones" />
-                <div className="flex justify-end gap-2">
-                  <button type="submit" className="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 text-white rounded">Guardar</button>
-                  <button type="button" onClick={() => setModal({ tipo: null, partido: null })} className="px-4 py-2 bg-gray-400 hover:bg-gray-600 text-white rounded">Cancelar</button>
+                <div className="grid grid-cols-1 gap-4">
+                  <div>
+                    <label htmlFor="fecha_editar" className={clasesLabel}>Fecha</label>
+                    <input
+                      type="date"
+                      name="fecha"
+                      id="fecha_editar"
+                      value={formularioPartido.fecha}
+                      onChange={handleChangeFormularioPartido}
+                      className={clasesInput}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="hora_editar" className={clasesLabel}>Hora</label>
+                    <input
+                      type="time"
+                      name="hora"
+                      id="hora_editar"
+                      value={formularioPartido.hora}
+                      onChange={handleChangeFormularioPartido}
+                      className={clasesInput}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ubicacion_editar" className={clasesLabel}>Ubicación</label>
+                    <input
+                      type="text"
+                      name="ubicacion"
+                      id="ubicacion_editar"
+                      value={formularioPartido.ubicacion}
+                      onChange={handleChangeFormularioPartido}
+                      className={clasesInput}
+                      maxLength="100"
+                      required
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label htmlFor="observaciones_editar" className={clasesLabel}>Observaciones</label>
+                    <textarea
+                      name="observaciones"
+                      id="observaciones_editar"
+                      value={formularioPartido.observaciones}
+                      onChange={handleChangeFormularioPartido}
+                      rows="2"
+                      className={`${clasesInput} resize-y`}
+                      maxLength="500"
+                    ></textarea>
+                  </div>
+                </div>
+                <div className="flex justify-end mt-6 gap-2">
+                  <button
+                    type="submit"
+                    className="px-6 py-2 bg-yellow-500 text-white font-semibold rounded-md hover:bg-yellow-600 transition"
+                  >
+                    Actualizar Partido
+                  </button>
+                  <button
+                    onClick={() => setModal({ tipo: null, partido: null })}
+                    className="px-6 py-2 bg-gray-400 hover:bg-gray-600 text-white font-semibold rounded-md transition"
+                  >
+                    Cancelar
+                  </button>
                 </div>
               </form>
             </div>
@@ -1027,77 +1274,124 @@ const GestionPartidos = () => {
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  await fetch(`http://localhost:3000/api/partidos/${modal.partido.id_partido}/jugadores`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      jugadores: jugadoresSeleccionados,
-                      datos: datosJugadoresPartido
-                    }),
-                  });
-                  setModal({ tipo: null, partido: null });
-                  recargarPartidos();
+                  // Aquí tu lógica para guardar los datos de los jugadores
                 }}
               >
-                <div className="space-y-4 max-h-96 overflow-y-auto">
-                  {jugadores
-                    .filter(j => jugadoresSeleccionados.includes(j.id_jugador))
-                    .map(j => (
-                      <div key={j.id_jugador} className="border-b pb-2">
-                        <div className="font-semibold">{j.nombre} {j.apellido}</div>
-                        <div className="flex gap-2 mt-2">
-                          <input
-                            type="text"
-                            placeholder="Posición"
-                            value={datosJugadoresPartido[j.id_jugador]?.posicion || ""}
-                            onChange={e =>
-                              setDatosJugadoresPartido({
-                                ...datosJugadoresPartido,
-                                [j.id_jugador]: {
-                                  ...datosJugadoresPartido[j.id_jugador],
-                                  posicion: e.target.value
-                                }
-                              })
+                {/* Aquí deberías mapear los jugadores seleccionados para mostrar los inputs */}
+                {jugadoresSeleccionados.map(jId => {
+                  const j = jugadores.find(jg => jg.id_jugador === jId);
+                  if (!j) return null;
+                  return (
+                    <div key={j.id_jugador} className="flex flex-wrap items-center gap-2 border-b pb-2 mb-2">
+                      <span className="font-medium min-w-[180px]">{j.nombre} {j.apellido}</span>
+                      <input
+                        type="number"
+                        placeholder="Goles"
+                        min={0}
+                        value={datosJugadoresPartido[j.id_jugador]?.goles || ""}
+                        onChange={e =>
+                          setDatosJugadoresPartido({
+                            ...datosJugadoresPartido,
+                            [j.id_jugador]: {
+                              ...datosJugadoresPartido[j.id_jugador],
+                              goles: e.target.value
                             }
-                            className="p-2 border rounded"
-                          />
-                          <input
-                            type="number"
-                            placeholder="Minutos jugados"
-                            value={datosJugadoresPartido[j.id_jugador]?.minutos || ""}
-                            onChange={e =>
-                              setDatosJugadoresPartido({
-                                ...datosJugadoresPartido,
-                                [j.id_jugador]: {
-                                  ...datosJugadoresPartido[j.id_jugador],
-                                  minutos: e.target.value
-                                }
-                              })
+                          })
+                        }
+                        className="p-2 border rounded w-20"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Asistencias"
+                        min={0}
+                        value={datosJugadoresPartido[j.id_jugador]?.asistencia || ""}
+                        onChange={e =>
+                          setDatosJugadoresPartido({
+                            ...datosJugadoresPartido,
+                            [j.id_jugador]: {
+                              ...datosJugadoresPartido[j.id_jugador],
+                              asistencia: e.target.value
                             }
-                            className="p-2 border rounded"
-                          />
-                          <input
-                            type="number"
-                            placeholder="Goles"
-                            value={datosJugadoresPartido[j.id_jugador]?.goles || ""}
-                            onChange={e =>
-                              setDatosJugadoresPartido({
-                                ...datosJugadoresPartido,
-                                [j.id_jugador]: {
-                                  ...datosJugadoresPartido[j.id_jugador],
-                                  goles: e.target.value
-                                }
-                              })
+                          })
+                        }
+                        className="p-2 border rounded w-24"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Amarillas"
+                        min={0}
+                        max={2}
+                        value={datosJugadoresPartido[j.id_jugador]?.amarilla || ""}
+                        onChange={e => {
+                          let val = Number(e.target.value);
+                          if (val > 2) val = 2;
+                          setDatosJugadoresPartido({
+                            ...datosJugadoresPartido,
+                            [j.id_jugador]: {
+                              ...datosJugadoresPartido[j.id_jugador],
+                              amarilla: val
                             }
-                            className="p-2 border rounded"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                </div>
+                          })
+                        }}
+                        className="p-2 border rounded w-24"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Rojas"
+                        min={0}
+                        max={1}
+                        value={datosJugadoresPartido[j.id_jugador]?.roja || ""}
+                        onChange={e => {
+                          let val = Number(e.target.value);
+                          if (val > 1) val = 1;
+                          setDatosJugadoresPartido({
+                            ...datosJugadoresPartido,
+                            [j.id_jugador]: {
+                              ...datosJugadoresPartido[j.id_jugador],
+                              roja: val
+                            }
+                          })
+                        }}
+                        className="p-2 border rounded w-20"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Observación"
+                        value={datosJugadoresPartido[j.id_jugador]?.observacion || ""}
+                        onChange={e =>
+                          setDatosJugadoresPartido({
+                            ...datosJugadoresPartido,
+                            [j.id_jugador]: {
+                              ...datosJugadoresPartido[j.id_jugador],
+                              observacion: e.target.value
+                            }
+                          })
+                        }
+                        className="p-2 border rounded w-40"
+                      />
+                    </div>
+                  );
+                })}
                 <div className="flex justify-end gap-2 mt-4">
-                  <button type="submit" className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded">Guardar</button>
-                  <button type="button" onClick={() => setModal({ tipo: null, partido: null })} className="px-4 py-2 bg-gray-400 hover:bg-gray-600 text-white rounded">Cancelar</button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2 font-semibold rounded-md transition"
+                    style={{
+                      background: "#a30815",
+                      color: "#fff",
+                      border: "2px solid #a30815"
+                    }}
+                    disabled={jugadoresSeleccionados.length === 0}
+                  >
+                    Guardar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModal({ tipo: null, partido: null })}
+                    className="px-6 py-2 bg-gray-400 hover:bg-gray-600 text-white font-semibold rounded-md transition"
+                  >
+                    Cancelar
+                  </button>
                 </div>
               </form>
             </div>

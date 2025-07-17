@@ -34,6 +34,9 @@ const RegistrarJugador = () => {
 
   const [personalList, setPersonalList] = useState([]);
   const [mensaje, setMensaje] = useState("");
+  const [busqueda, setBusqueda] = useState("");
+  const [resultados, setResultados] = useState([]);
+  const [jugadorSeleccionado, setJugadorSeleccionado] = useState(null);
 
   useEffect(() => {
     fetch("http://localhost:3000/api/personal/buscar")
@@ -41,6 +44,48 @@ const RegistrarJugador = () => {
       .then((data) => setPersonalList(data))
       .catch(() => setPersonalList([]));
   }, []);
+
+  // Buscar jugadores por nombre, apellido o documento
+  const buscarJugadores = async () => {
+    setResultados([]);
+    setJugadorSeleccionado(null);
+    if (!busqueda.trim()) return;
+    try {
+      const res = await fetch(`http://localhost:3000/api/jugadores/buscar?query=${encodeURIComponent(busqueda)}`);
+      if (!res.ok) throw new Error("No se encontraron jugadores");
+      const jugadores = await res.json();
+      setResultados(jugadores);
+    } catch (error) {
+      setMensaje(error.message);
+    }
+  };
+
+  // Cuando seleccionas un jugador, carga sus datos en el formulario
+  const seleccionarJugador = (j) => {
+    // Formatea las fechas para los inputs tipo date
+    const formatDate = (fecha) => {
+      if (!fecha) return "";
+      // Si ya está en formato yyyy-MM-dd, lo devuelve igual
+      if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return fecha;
+      // Si viene en formato ISO, lo recorta
+      return fecha.split("T")[0];
+    };
+
+    setJugadorSeleccionado(j);
+    setJugador({
+      ...jugador,
+      ...j,
+      fecha_nacimiento: formatDate(j.fecha_nacimiento),
+      fecha_alta: formatDate(j.fecha_alta),
+      altura: j.altura || "",
+      peso: j.peso || "",
+      velocidad: j.velocidad || "",
+      observaciones: j.observaciones || "",
+    });
+    setResultados([]);
+    setBusqueda("");
+    setMensaje("");
+  };
 
   const handleChange = (e) => {
     setJugador({ ...jugador, [e.target.name]: e.target.value });
@@ -59,89 +104,127 @@ const RegistrarJugador = () => {
     e.preventDefault();
     setMensaje("");
     try {
-      const {
-        altura,
-        peso,
-        velocidad,
-        observaciones,
-        ...datosJugador
-      } = jugador;
+      if (jugadorSeleccionado) {
+        // Solo actualiza/agrega datos físicos/técnicos
+        const datosFisicos = {
+          id_jugador: jugadorSeleccionado.id_jugador,
+          altura: jugador.altura === "" ? null : Number(jugador.altura),
+          peso: jugador.peso === "" ? null : Number(jugador.peso),
+          velocidad: jugador.velocidad === "" ? null : Number(jugador.velocidad),
+          observaciones: jugador.observaciones || null,
+          fecha_registro: jugador.fecha_alta || null,
+          posicion: jugador.posicion,
+          pierna_habil: jugador.pierna_habil,
+          categoria: jugador.categoria,
+        };
 
-      const datosJugadorLimpio = limpiarFechas(datosJugador);
+        const resFisicos = await fetch("http://localhost:3000/api/datos_fisicos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(datosFisicos),
+        });
 
-      const res = await fetch("http://localhost:3000/api/jugadores", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(datosJugadorLimpio),
-      });
+        const respuestaFisicos = await resFisicos.json();
 
-      let jugadorCreado;
-      try {
-        jugadorCreado = await res.json();
-      } catch {
-        jugadorCreado = {};
+        if (!resFisicos.ok) {
+          throw new Error(respuestaFisicos.message || "Error al registrar datos físicos/técnicos");
+        }
+
+        setMensaje("¡Datos físicos/técnicos actualizados correctamente!");
+      } else {
+        // Si no hay jugador seleccionado, registra uno nuevo (como ya tienes implementado)
+        const {
+          altura,
+          peso,
+          velocidad,
+          observaciones,
+          ...datosJugador
+        } = jugador;
+
+        const datosJugadorLimpio = limpiarFechas(datosJugador);
+
+        // Elimina campos que no necesita el backend
+        delete datosJugadorLimpio.fecha_baja;
+        delete datosJugadorLimpio.motivo_baja;
+        delete datosJugadorLimpio.id_jugador; 
+
+        const res = await fetch("http://localhost:3000/api/jugadores", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(datosJugadorLimpio),
+        });
+
+        let jugadorCreado;
+        try {
+          jugadorCreado = await res.json();
+        } catch {
+          jugadorCreado = {};
+        }
+
+        if (!res.ok) {
+          throw new Error(jugadorCreado.mensaje || jugadorCreado.error || "Error al registrar jugador");
+        }
+
+        if (!jugadorCreado || !jugadorCreado.jugador || !jugadorCreado.jugador.id_jugador) {
+          throw new Error("No se pudo registrar el jugador correctamente.");
+        }
+
+        const datosFisicos = {
+          id_jugador: jugadorCreado.jugador.id_jugador,
+          altura: altura === "" ? null : Number(altura),
+          peso: peso === "" ? null : Number(peso),
+          velocidad: velocidad === "" ? null : Number(velocidad),
+          observaciones: observaciones || null,
+          fecha_registro: jugador.fecha_alta || null,
+        };
+
+        const resFisicos = await fetch("http://localhost:3000/api/datos_fisicos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(datosFisicos),
+        });
+
+        const respuestaFisicos = await resFisicos.json();
+
+        if (!resFisicos.ok) {
+          throw new Error(respuestaFisicos.message || "Error al registrar datos físicos");
+        }
+
+        setMensaje("¡Jugador y datos físicos registrados correctamente!");
+        setJugador({
+          dni: "",
+          nombre: "",
+          apellido: "",
+          direccion: "",
+          ciudad: "",
+          provincia: "",
+          nacionalidad: "",
+          genero: "",
+          posicion: "",
+          fecha_nacimiento: "",
+          grupo_sanguineo: "",
+          nro_afiliado: "",
+          obra_social: "",
+          pierna_habil: "",
+          categoria: "",
+          contacto: "",
+          tutor_uno: "",
+          tel_tutor_uno: "",
+          tutor_dos: "",
+          tel_tutor_dos: "",
+          fecha_alta: "",
+          fecha_baja: "",
+          motivo_baja: "",
+          id_personal: "",
+          altura: "",
+          peso: "",
+          velocidad: "",
+          observaciones: "",
+        });
       }
 
-      if (!res.ok) {
-        throw new Error(jugadorCreado.mensaje || jugadorCreado.error || "Error al registrar jugador");
-      }
-
-      if (!jugadorCreado || !jugadorCreado.jugador || !jugadorCreado.jugador.id_jugador) {
-        throw new Error("No se pudo registrar el jugador correctamente.");
-      }
-
-      const datosFisicos = {
-        id_jugador: jugadorCreado.jugador.id_jugador,
-        altura: altura === "" ? null : Number(altura),
-        peso: peso === "" ? null : Number(peso),
-        velocidad: velocidad === "" ? null : Number(velocidad),
-        observaciones: observaciones || null,
-        fecha_registro: jugador.fecha_alta || null,
-      };
-
-      const resFisicos = await fetch("http://localhost:3000/api/datos_fisicos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(datosFisicos),
-      });
-
-      const respuestaFisicos = await resFisicos.json();
-
-      if (!resFisicos.ok) {
-        throw new Error(respuestaFisicos.message || "Error al registrar datos físicos");
-      }
-
-      setMensaje("¡Jugador y datos físicos registrados correctamente!");
-      setJugador({
-        dni: "",
-        nombre: "",
-        apellido: "",
-        direccion: "",
-        ciudad: "",
-        provincia: "",
-        nacionalidad: "",
-        genero: "",
-        posicion: "",
-        fecha_nacimiento: "",
-        grupo_sanguineo: "",
-        nro_afiliado: "",
-        obra_social: "",
-        pierna_habil: "",
-        categoria: "",
-        contacto: "",
-        tutor_uno: "",
-        tel_tutor_uno: "",
-        tutor_dos: "",
-        tel_tutor_dos: "",
-        fecha_alta: "",
-        fecha_baja: "",
-        motivo_baja: "",
-        id_personal: "",
-        altura: "",
-        peso: "",
-        velocidad: "",
-        observaciones: "",
-      });
+      // Limpia el formulario si quieres
+      // setJugador({...});
     } catch (error) {
       setMensaje(`Error: ${error.message}`);
     }
@@ -167,8 +250,9 @@ const RegistrarJugador = () => {
     <Layout>
       <div className="max-w-6xl mx-auto p-6 bg-white shadow-lg rounded-lg my-8">
         <h1 className="text-2xl font-extrabold text-gray-900 mb-6 text-center">
-          Registrar Nuevo Jugador
+          Registrar Datos Físicos y Técnicos del Jugador
         </h1>
+
         <form onSubmit={handleSubmit} className="space-y-8">
 
           {/* --- DATOS PERSONALES DEL JUGADOR --- */}
@@ -231,21 +315,6 @@ const RegistrarJugador = () => {
                 className={inputClasses}
                 placeholder="Nacionalidad"
               />
-            </div>
-            <div>
-              <label className={labelClasses}>Pierna Hábil*</label>
-              <select
-                name="pierna_habil"
-                value={jugador.pierna_habil}
-                onChange={handleChange}
-                className={inputClasses}
-                required
-              >
-                <option value="">Seleccione...</option>
-                <option value="Derecha">Derecha</option>
-                <option value="Izquierda">Izquierda</option>
-                <option value="Ambas">Ambas</option>
-              </select>
             </div>
             <div>
               <label className={labelClasses}>Grupo Sanguíneo</label>
@@ -335,6 +404,48 @@ const RegistrarJugador = () => {
               <input type="text" name="contacto" value={jugador.contacto} onChange={handleChange} className={inputClasses} />
             </div>
             <div></div>
+          </div>
+
+          {/* --- FILTRO DE BÚSQUEDA DE JUGADOR --- */}
+          <h2 className="text-lg font-bold text-gray-800 mt-4 mb-2">Buscar jugador para editar datos técnicos/físicos</h2>
+          <div className="mb-6">
+            <label className={labelClasses}>Buscar jugador (nombre, apellido o documento)</label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={busqueda}
+                onChange={e => setBusqueda(e.target.value)}
+                className={inputClasses}
+                placeholder="Ej: Juan, Pérez, 30123456"
+              />
+              <button
+                type="button"
+                onClick={buscarJugadores}
+                className="bg-[#a30815] text-white px-4 py-2 rounded font-semibold hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#a30815] transition"
+              >
+                Buscar
+              </button>
+            </div>
+            {/* Resultados de búsqueda */}
+            {resultados.length > 0 && (
+              <div className="bg-gray-50 border rounded mt-2 max-h-40 overflow-y-auto">
+                {resultados.map(j => (
+                  <div
+                    key={j.id_jugador}
+                    className="px-4 py-2 hover:bg-red-100 cursor-pointer"
+                    onClick={() => seleccionarJugador(j)}
+                  >
+                    {j.nombre} {j.apellido} - DNI: {j.dni}
+                  </div>
+                ))}
+              </div>
+            )}
+            {/* Jugador seleccionado */}
+            {jugadorSeleccionado && (
+              <div className="mt-2 text-green-700 font-semibold">
+                Jugador seleccionado: {jugadorSeleccionado.nombre} {jugadorSeleccionado.apellido} ({jugadorSeleccionado.dni})
+              </div>
+            )}
           </div>
 
           {/* --- DATOS TÉCNICOS --- */}

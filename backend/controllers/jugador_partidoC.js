@@ -12,18 +12,43 @@ async function listarJugadores(req, res) {
     }
 }
 
-// 2. Asignar un grupo de jugadores a un partido
+// 2. Asignar un grupo de jugadores a un partido (con datos)
 async function asignarJugadoresAPartido(req, res) {
-    const { id_partido, jugadores } = req.body; // jugadores = [id_jugador1, id_jugador2, ...]
+    const { jugadores, datos } = req.body;
+    const id_partido = req.params.id_partido;
     try {
+        console.log('Asignando jugadores:', { id_partido, jugadores, datos });
         const registros = await Promise.all(
-            jugadores.map(id_jugador =>
-                JugadorPartido.create({ id_partido, id_jugador })
-            )
+            jugadores.map(async id_jugador => {
+                const datosJugador = datos && datos[id_jugador] ? datos[id_jugador] : {};
+                // Convierte a número para evitar problemas de tipo
+                const goles = Number(datosJugador.goles) || 0;
+                const asistencia = Number(datosJugador.asistencia) || 0;
+                const amarilla = Number(datosJugador.amarilla) || 0;
+                const roja = Number(datosJugador.roja) || 0;
+                const observacion = datosJugador.observacion || "";
+
+                let registro = await JugadorPartido.findOne({ where: { id_partido, id_jugador } });
+                if (registro) {
+                    await registro.update({ goles, asistencia, amarilla, roja, observacion });
+                } else {
+                    registro = await JugadorPartido.create({
+                        id_partido,
+                        id_jugador,
+                        goles,
+                        asistencia,
+                        amarilla,
+                        roja,
+                        observacion
+                    });
+                }
+                return registro;
+            })
         );
-        res.json({ mensaje: 'Jugadores asignados al partido', registros });
+        res.json({ mensaje: 'Jugadores asignados/actualizados en el partido', registros });
     } catch (error) {
-        res.status(500).json({ error: 'Error al asignar jugadores' });
+        console.error('Error al asignar jugadores:', error);
+        res.status(500).json({ error: 'Error al asignar jugadores', detalle: error.message });
     }
 }
 

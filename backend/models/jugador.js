@@ -48,7 +48,7 @@ const Jugador = sequelize.define('Jugador', {
     allowNull: true,
   },
   categoria: {
-    type: DataTypes.STRING(10),
+    type: DataTypes.STRING(250),
     allowNull: true,
   },
   contacto: {

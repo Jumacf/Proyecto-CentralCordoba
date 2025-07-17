@@ -70,7 +70,8 @@ async function buscarJugadores(req, res) {
         pierna_habil,
         fecha_nacimiento,
         categoria,
-        genero
+        genero,
+        estado // <-- agrega esto
       } = req.query;
 
       if (apellido) condicionesJugador.apellido = { [Op.like]: `%${apellido}%` };
@@ -87,6 +88,12 @@ async function buscarJugadores(req, res) {
           '=',
           genero.trim().toLowerCase()
         );
+      }
+      if (estado === "Alta") {
+        condicionesJugador.fecha_baja = null;
+      }
+      if (estado === "Baja") {
+        condicionesJugador.fecha_baja = { [Op.not]: null };
       }
     }
 

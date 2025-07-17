@@ -54,4 +54,6 @@ module.exports = JugadorPartido;
 
 // --- Relación después de exportar el modelo ---
 const Jugador = require('./jugador');
+const Partido = require('./partidos');
 JugadorPartido.belongsTo(Jugador, { foreignKey: 'id_jugador' });
+JugadorPartido.belongsTo(Partido, { foreignKey: 'id_partido' });

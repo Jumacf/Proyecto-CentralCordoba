@@ -70,6 +70,15 @@ const RegistroMedicoSocial = () => {
         setFichaSocial({ ...fichaSocial, [e.target.name]: e.target.value });
     };
 
+    // Antes de enviar, limpia los campos vacíos:
+    const limpiarCamposVacios = (obj) => {
+        const limpio = { ...obj };
+        Object.keys(limpio).forEach(key => {
+            if (limpio[key] === "") limpio[key] = null;
+        });
+        return limpio;
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setMensaje("");
@@ -80,19 +89,21 @@ const RegistroMedicoSocial = () => {
             if (!personal) throw new Error("Debe seleccionar el personal que realizó el registro.");
 
             // Registrar ficha médica
+            const fichaMedicaLimpia = limpiarCamposVacios({
+                diagnostico: fichaMedica.diagnostico,
+                fecha_inicio: fichaMedica.fecha_inicio, // ← NUEVO
+                fecha_tentativa_recuperacion: fichaMedica.fecha_tentativa_recuperacion,
+                fecha_fin: fichaMedica.fecha_fin,       // ← NUEVO
+                observaciones: fichaMedica.observaciones,
+                documento: fichaMedica.archivo_medico,
+                id_jugador: idJugador,
+                id_personal: Number(personal),
+            });
+
             const resMedica = await fetch("http://localhost:3000/api/ficha-medica", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    diagnostico: fichaMedica.diagnostico,
-                    fecha_inicio: fichaMedica.fecha_inicio, // ← NUEVO
-                    fecha_tentativa_recuperacion: fichaMedica.fecha_tentativa_recuperacion,
-                    fecha_fin: fichaMedica.fecha_fin,       // ← NUEVO
-                    observaciones: fichaMedica.observaciones,
-                    documento: fichaMedica.archivo_medico,
-                    id_jugador: idJugador,
-                    id_personal: Number(personal),
-                }),
+                body: JSON.stringify(fichaMedicaLimpia),
             });
             if (!resMedica.ok) throw new Error("Error al registrar ficha médica");
 

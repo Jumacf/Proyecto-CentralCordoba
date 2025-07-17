@@ -13,7 +13,7 @@ const sequelize = new Sequelize('juvenilescentralcordobadb', 'root', 'root', {
 async function testConnection() {
   try {
     await sequelize.authenticate();
-    console.log('✅ Conexión exitosa con la base de datos juvenilescentraldb');
+    console.log('✅ Conexión exitosa con la base de datos juvenilescentralcordobadb');
   } catch (error) {
     console.error('❌ Error al conectar con la base de datos:', error.message);
   }

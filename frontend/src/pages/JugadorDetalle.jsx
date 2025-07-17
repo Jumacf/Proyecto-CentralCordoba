@@ -1,12 +1,19 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 const JugadorDetalle = ({ jugador, onClose, activeSection, setActiveSection }) => {
-  console.log("Jugador recibido:", jugador); // <-- Agrega aquí el log
+  const [partidos, setPartidos] = useState([]);
+  const [cargandoPartidos, setCargandoPartidos] = useState(false);
 
-  const imc =
-    jugador.altura && jugador.peso
-      ? (jugador.peso / (jugador.altura * jugador.altura)).toFixed(2)
-      : "N/A";
+  useEffect(() => {
+    if (activeSection === "partidos") {
+      setCargandoPartidos(true);
+      fetch(`http://localhost:3000/api/jugadores/${jugador.id_jugador}/partidos`)
+        .then(res => res.json())
+        .then(data => setPartidos(data))
+        .catch(() => setPartidos([]))
+        .finally(() => setCargandoPartidos(false));
+    }
+  }, [activeSection, jugador.id_jugador]);
 
   return (
     <div className="bg-white rounded-lg shadow-xl p-8 max-w-4xl mx-auto">
@@ -87,17 +94,25 @@ const JugadorDetalle = ({ jugador, onClose, activeSection, setActiveSection }) =
                 <div key={ficha.id_ficha_social || idx} className="mb-4 p-3 bg-gray-100 rounded shadow">
                   <p><b>Fecha:</b> {ficha.fecha ? ficha.fecha.split('T')[0] : "N/A"}</p>
                   <p><b>Situación social:</b> {ficha.situacion_social || "N/A"}</p>
-                  <p><b>Obra social:</b> {ficha.obra_social || "N/A"}</p>
-                  <p><b>Nro. Afiliado:</b> {ficha.nro_afiliado || "N/A"}</p>
-                  <p><b>Tutor 1:</b> {ficha.tutor_uno || "N/A"}</p>
-                  <p><b>Tel. Tutor 1:</b> {ficha.tel_tutor_uno || "N/A"}</p>
-                  <p><b>Tutor 2:</b> {ficha.tutor_dos || "N/A"}</p>
-                  <p><b>Tel. Tutor 2:</b> {ficha.tel_tutor_dos || "N/A"}</p>
-                  <p><b>Contacto:</b> {ficha.contacto || "N/A"}</p>
+                  <p><b>Obra social:</b> {ficha.obra_social || jugador.obra_social || "N/A"}</p>
+                  <p><b>Nro. Afiliado:</b> {ficha.nro_afiliado || jugador.nro_afiliado || "N/A"}</p>
+                  <p><b>Tutor 1:</b> {ficha.tutor_uno || jugador.tutor_uno || "N/A"}</p>
+                  <p><b>Tel. Tutor 1:</b> {ficha.tel_tutor_uno || jugador.tel_tutor_uno || "N/A"}</p>
+                  <p><b>Tutor 2:</b> {ficha.tutor_dos || jugador.tutor_dos || "N/A"}</p>
+                  <p><b>Tel. Tutor 2:</b> {ficha.tel_tutor_dos || jugador.tel_tutor_dos || "N/A"}</p>
+                  <p><b>Contacto:</b> {ficha.contacto || jugador.contacto || "N/A"}</p>
                 </div>
               ))
           ) : (
-            <p>No hay fichas sociales registradas.</p>
+            <div className="mb-4 p-3 bg-gray-100 rounded shadow">
+              <p><b>Obra social:</b> {jugador.obra_social || "N/A"}</p>
+              <p><b>Nro. Afiliado:</b> {jugador.nro_afiliado || "N/A"}</p>
+              <p><b>Tutor 1:</b> {jugador.tutor_uno || "N/A"}</p>
+              <p><b>Tel. Tutor 1:</b> {jugador.tel_tutor_uno || "N/A"}</p>
+              <p><b>Tutor 2:</b> {jugador.tutor_dos || "N/A"}</p>
+              <p><b>Tel. Tutor 2:</b> {jugador.tel_tutor_dos || "N/A"}</p>
+              <p><b>Contacto:</b> {jugador.contacto || "N/A"}</p>
+            </div>
           )}
         </div>
       )}
@@ -108,15 +123,24 @@ const JugadorDetalle = ({ jugador, onClose, activeSection, setActiveSection }) =
           <h3 className="font-semibold mb-2">Fichas médicas</h3>
           {Array.isArray(jugador.fichasMedicas) && jugador.fichasMedicas.length > 0 ? (
             [...jugador.fichasMedicas]
-              .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+              .sort((a, b) => new Date(b.fecha_inicio) - new Date(a.fecha_inicio))
               .map((ficha, idx) => (
                 <div key={ficha.id_ficha_medica || idx} className="mb-4 p-3 bg-gray-100 rounded shadow">
-                  <p><b>Fecha:</b> {ficha.fecha ? ficha.fecha.split('T')[0] : "N/A"}</p>
-                  <p><b>Grupo sanguíneo:</b> {ficha.grupo_sanguineo || "N/A"}</p>
-                  <p><b>Alergias:</b> {ficha.alergias || "N/A"}</p>
-                  <p><b>Medicación:</b> {ficha.medicacion || "N/A"}</p>
-                  <p><b>Enfermedades:</b> {ficha.enfermedades || "N/A"}</p>
-                  <p><b>Observaciones:</b> {ficha.observaciones || "N/A"}</p>
+                  <p><b>Diagnóstico:</b> {ficha.diagnostico || "N/A"}</p>
+                  <p><b>Fecha de lesión:</b> {ficha.fecha_inicio ? ficha.fecha_inicio.split('T')[0] : "N/A"}</p>
+                  <p><b>Fecha tentativa de recuperación:</b> {ficha.fecha_tentativa_recuperacion ? ficha.fecha_tentativa_recuperacion.split('T')[0] : "N/A"}</p>
+                  <p><b>Fecha de alta:</b> {ficha.fecha_fin ? ficha.fecha_fin.split('T')[0] : "N/A"}</p>
+                  <p><b>Observaciones médicas:</b> {ficha.observaciones || "N/A"}</p>
+                  <p><b>Archivo médico:</b> {ficha.documento
+                    ? <a href={ficha.documento} target="_blank" rel="noopener noreferrer">Ver documento</a>
+                    : "N/A"}
+                  </p>
+                  <p><b>Fecha de registro:</b> {ficha.createdAt ? ficha.createdAt.split('T')[0] : "N/A"}</p>
+                  <p><b>Personal que la realizó:</b> {ficha.personal
+                    ? `${ficha.personal.nombre} ${ficha.personal.apellido} (${ficha.personal.tipo_personal})`
+                    : "N/A"}
+                  </p>
+                  <p><b>Grupo sanguíneo:</b> {jugador.grupo_sanguineo || "N/A"}</p>
                 </div>
               ))
           ) : (
@@ -130,23 +154,29 @@ const JugadorDetalle = ({ jugador, onClose, activeSection, setActiveSection }) =
         <div>
           <h3 className="text-lg font-semibold mb-3 text-gray-800">Datos físicos</h3>
           <div className="bg-gray-50 rounded p-4 shadow-inner">
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-base text-gray-900">
-              <span>
-                <b>Fecha:</b> {jugador.fecha_fisico ? jugador.fecha_fisico.split('T')[0] : "N/A"}
-              </span>
-              <span>
-                <b>Altura:</b> {jugador.altura ?? "N/A"}
-              </span>
-              <span>
-                <b>Peso:</b> {jugador.peso ?? "N/A"}
-              </span>
-              <span>
-                <b>IMC:</b> {imc}
-              </span>
-              <span>
-                <b>Obs.:</b> {jugador.observaciones_fisico || "ninguna"}
-              </span>
-            </div>
+            {Array.isArray(jugador.datosFisicos) && jugador.datosFisicos.length > 0 ? (
+              <div className="flex flex-wrap gap-x-6 gap-y-2 text-base text-gray-900">
+                <span>
+                  <b>Fecha:</b> {jugador.datosFisicos[0].fecha_registro ? jugador.datosFisicos[0].fecha_registro.split('T')[0] : "N/A"}
+                </span>
+                <span>
+                  <b>Altura:</b> {jugador.datosFisicos[0].altura ?? "N/A"}
+                </span>
+                <span>
+                  <b>Peso:</b> {jugador.datosFisicos[0].peso ?? "N/A"}
+                </span>
+                <span>
+                  <b>IMC:</b> {jugador.datosFisicos[0].altura && jugador.datosFisicos[0].peso
+                    ? (jugador.datosFisicos[0].peso / (jugador.datosFisicos[0].altura * jugador.datosFisicos[0].altura)).toFixed(2)
+                    : "N/A"}
+                </span>
+                <span>
+                  <b>Obs.:</b> {jugador.datosFisicos[0].observaciones || "ninguna"}
+                </span>
+              </div>
+            ) : (
+              <span>No hay datos físicos registrados.</span>
+            )}
           </div>
         </div>
       )}
@@ -155,7 +185,40 @@ const JugadorDetalle = ({ jugador, onClose, activeSection, setActiveSection }) =
       {activeSection === "partidos" && (
         <div>
           <h3 className="font-semibold mb-2">Datos de partidos</h3>
-          <p>Próximamente...</p>
+          {cargandoPartidos ? (
+            <p>Cargando partidos...</p>
+          ) : partidos.length === 0 ? (
+            <p>No hay partidos registrados para este jugador.</p>
+          ) : (
+            <table className="min-w-full text-sm border rounded shadow">
+              <thead>
+                <tr className="bg-[#a30815] text-white">
+                  <th className="px-3 py-2">Fecha</th>
+                  <th className="px-3 py-2">Rival</th>
+                  <th className="px-3 py-2">Ubicación</th>
+                  <th className="px-3 py-2">Goles</th>
+                  <th className="px-3 py-2">Asist.</th>
+                  <th className="px-3 py-2">Amarillas</th>
+                  <th className="px-3 py-2">Rojas</th>
+                  <th className="px-3 py-2">Observación</th>
+                </tr>
+              </thead>
+              <tbody>
+                {partidos.map((p) => (
+                  <tr key={p.id_jugador_partido}>
+                    <td className="px-3 py-2">{p.Partido?.fecha || ""}</td>
+                    <td className="px-3 py-2">{p.Partido?.rival || ""}</td>
+                    <td className="px-3 py-2">{p.Partido?.ubicacion || ""}</td>
+                    <td className="px-3 py-2">{p.goles}</td>
+                    <td className="px-3 py-2">{p.asistencia}</td>
+                    <td className="px-3 py-2">{p.amarilla}</td>
+                    <td className="px-3 py-2">{p.roja}</td>
+                    <td className="px-3 py-2">{p.observacion}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       )}
     </div>
