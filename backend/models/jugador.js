@@ -85,7 +85,7 @@ const Jugador = sequelize.define('Jugador', {
   },
   id_personal: {
     type: DataTypes.INTEGER,
-    allowNull: false,
+    allowNull: true,
     references: {
       model: 'personal',
       key: 'id_personal'

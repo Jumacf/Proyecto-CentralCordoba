@@ -27,7 +27,7 @@ const BuscarJugador = () => {
 
   // State for search filters
   const [searchFilters, setSearchFilters] = useState({
-    nombre: "",
+    nombre: "Juan",
     apellido: "",
     dni: "",
     direccion: "",
@@ -75,22 +75,28 @@ const BuscarJugador = () => {
     // El backend debe soportar devolver todos los jugadores si no hay filtros
     // Por ejemplo, si solo genero está, buscar por genero; si nada, traer todos
 
+ try {
+  console.log("URL de búsqueda:", `http://localhost:3000/api/jugadores?${params.toString()}`);
+  const res = await fetch(`http://localhost:3000/api/jugadores?${params.toString()}`);
+  
+  if (!res.ok) {
+    // Intenta obtener más info del error
+    let errorData;
     try {
-      const res = await fetch(`http://localhost:3000/api/jugadores?${params.toString()}`);
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || "Error al buscar jugadores.");
-      }
-      const data = await res.json();
-      if (data.length === 0) {
-        setSearchMessage("No se encontraron jugadores que coincidan con los filtros.");
-      }
-      setSearchResults(data);
-    } catch (error) {
-      setSearchMessage(`Error: ${error.message}`);
-    } finally {
-      setSearchLoading(false);
+      errorData = await res.json();
+    } catch (jsonError) {
+      console.error("No se pudo parsear el error como JSON", jsonError);
     }
+    throw new Error(errorData?.message || `Error al buscar jugadores. Status: ${res.status}`);
+  }
+
+  const data = await res.json();
+  // Aquí hacés lo que corresponda con 'data'
+} catch (error) {
+  console.error("Error en fetch buscar jugadores:", error);
+  setSearchMessage(`Error: ${error.message}`);
+}
+
   };
 
   useEffect(() => {

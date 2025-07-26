@@ -55,7 +55,7 @@ app.use('/api/personal', personalRoutes);
 
 
 // Inicio del servidor
-const PORT = 3000;
+const PORT = 3306;
 app.listen(PORT, async () => {
   console.log(`Servidor corriendo en el puerto ${PORT}`);
 

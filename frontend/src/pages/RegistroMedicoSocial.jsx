@@ -29,6 +29,10 @@ const RegistroMedicoSocial = () => {
     const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
     const [mensaje, setMensaje] = useState("");
     const [loading, setLoading] = useState(false);
+    const [archivoMedicoFile, setArchivoMedicoFile] = useState(null);
+    const [archivoMedicoTipo, setArchivoMedicoTipo] = useState("link"); // "link" o "file"
+    const [archivoSocialFile, setArchivoSocialFile] = useState(null);
+    const [archivoSocialTipo, setArchivoSocialTipo] = useState("link"); // "link" o "file"
 
     // Traer listado de personal
     useEffect(() => {
@@ -70,6 +74,28 @@ const RegistroMedicoSocial = () => {
         setFichaSocial({ ...fichaSocial, [e.target.name]: e.target.value });
     };
 
+    const handleArchivoMedicoFileChange = (e) => {
+        setArchivoMedicoFile(e.target.files[0]);
+        setFichaMedica({ ...fichaMedica, archivo_medico: "" });
+    };
+
+    const handleArchivoMedicoTipoChange = (e) => {
+        setArchivoMedicoTipo(e.target.value);
+        setArchivoMedicoFile(null);
+        setFichaMedica({ ...fichaMedica, archivo_medico: "" });
+    };
+
+    const handleArchivoSocialFileChange = (e) => {
+        setArchivoSocialFile(e.target.files[0]);
+        setFichaSocial({ ...fichaSocial, archivo: "" });
+    };
+
+    const handleArchivoSocialTipoChange = (e) => {
+        setArchivoSocialTipo(e.target.value);
+        setArchivoSocialFile(null);
+        setFichaSocial({ ...fichaSocial, archivo: "" });
+    };
+
     // Antes de enviar, limpia los campos vacíos:
     const limpiarCamposVacios = (obj) => {
         const limpio = { ...obj };
@@ -88,14 +114,43 @@ const RegistroMedicoSocial = () => {
             if (!idJugador) throw new Error("Debe seleccionar un jugador antes de registrar la ficha.");
             if (!personal) throw new Error("Debe seleccionar el personal que realizó el registro.");
 
+            let archivoMedicoUrl = fichaMedica.archivo_medico;
+            let archivoSocialUrl = fichaSocial.archivo;
+
+            // Si el usuario eligió archivo médico, subirlo
+            if (archivoMedicoTipo === "file" && archivoMedicoFile) {
+                const formData = new FormData();
+                formData.append("archivo", archivoMedicoFile);
+                const resArchivo = await fetch("http://localhost:3000/api/upload", {
+                    method: "POST",
+                    body: formData,
+                });
+                if (!resArchivo.ok) throw new Error("Error al subir archivo médico");
+                const data = await resArchivo.json();
+                archivoMedicoUrl = data.url;
+            }
+
+            // Si el usuario eligió archivo social, subirlo
+            if (archivoSocialTipo === "file" && archivoSocialFile) {
+                const formData = new FormData();
+                formData.append("archivo", archivoSocialFile);
+                const resArchivo = await fetch("http://localhost:3000/api/upload", {
+                    method: "POST",
+                    body: formData,
+                });
+                if (!resArchivo.ok) throw new Error("Error al subir archivo social");
+                const data = await resArchivo.json();
+                archivoSocialUrl = data.url;
+            }
+
             // Registrar ficha médica
             const fichaMedicaLimpia = limpiarCamposVacios({
                 diagnostico: fichaMedica.diagnostico,
-                fecha_inicio: fichaMedica.fecha_inicio, // ← NUEVO
+                fecha_inicio: fichaMedica.fecha_inicio,
                 fecha_tentativa_recuperacion: fichaMedica.fecha_tentativa_recuperacion,
-                fecha_fin: fichaMedica.fecha_fin,       // ← NUEVO
+                fecha_fin: fichaMedica.fecha_fin,
                 observaciones: fichaMedica.observaciones,
-                documento: fichaMedica.archivo_medico,
+                documento: archivoMedicoUrl,
                 id_jugador: idJugador,
                 id_personal: Number(personal),
             });
@@ -113,6 +168,7 @@ const RegistroMedicoSocial = () => {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     ...fichaSocial,
+                    archivo: archivoSocialUrl,
                     id_jugador: idJugador,
                     id_personal: Number(personal),
                     fecha,
@@ -123,16 +179,20 @@ const RegistroMedicoSocial = () => {
             setMensaje("¡Ficha médica y social registradas correctamente!");
             setFichaMedica({
                 diagnostico: "",
-                fecha_inicio: "", // ← NUEVO campo para fecha de lesión
+                fecha_inicio: "",
                 fecha_tentativa_recuperacion: "",
-                fecha_fin: "",    // ← NUEVO campo para fecha de alta
+                fecha_fin: "",
                 observaciones: "",
                 archivo_medico: "",
             });
+            setArchivoMedicoFile(null);
+            setArchivoMedicoTipo("link");
             setFichaSocial({
                 situacion_social: "",
                 archivo: "",
             });
+            setArchivoSocialFile(null);
+            setArchivoSocialTipo("link");
             setIdJugador(null);
             setNombreSeleccionado("");
             setPersonal("");
@@ -206,14 +266,46 @@ const RegistroMedicoSocial = () => {
                                 />
                             </div>
                             <div className="mb-4">
-                                <label className={labelClasses}>Archivo Social (URL o nombre)</label>
-                                <input
-                                    type="text"
-                                    name="archivo"
-                                    value={fichaSocial.archivo}
-                                    onChange={handleFichaSocialChange}
-                                    className={inputClasses}
-                                />
+                                <label className={labelClasses}>Archivo Social (URL, PDF o imagen)</label>
+                                <div className="flex gap-4 mb-2">
+                                    <label>
+                                        <input
+                                            type="radio"
+                                            name="archivo_social_tipo"
+                                            value="link"
+                                            checked={archivoSocialTipo === "link"}
+                                            onChange={handleArchivoSocialTipoChange}
+                                        />{" "}
+                                        Link
+                                    </label>
+                                    <label>
+                                        <input
+                                            type="radio"
+                                            name="archivo_social_tipo"
+                                            value="file"
+                                            checked={archivoSocialTipo === "file"}
+                                            onChange={handleArchivoSocialTipoChange}
+                                        />{" "}
+                                        Archivo (PDF/JPG/PNG)
+                                    </label>
+                                </div>
+                                {archivoSocialTipo === "link" ? (
+                                    <input
+                                        type="text"
+                                        name="archivo"
+                                        value={fichaSocial.archivo}
+                                        onChange={handleFichaSocialChange}
+                                        className={inputClasses}
+                                        placeholder="Pega aquí el enlace al archivo"
+                                    />
+                                ) : (
+                                    <input
+                                        type="file"
+                                        accept="application/pdf,image/jpeg,image/png"
+                                        onChange={handleArchivoSocialFileChange}
+                                        className={inputClasses}
+                                    />
+                                )}
                             </div>
                         </div>
                         {/* Ficha Médica (derecha) */}
@@ -270,14 +362,46 @@ const RegistroMedicoSocial = () => {
                                 />
                             </div>
                             <div className="mb-4">
-                                <label className={labelClasses}>Archivo Médico (URL o nombre)</label>
-                                <input
-                                    type="text"
-                                    name="archivo_medico"
-                                    value={fichaMedica.archivo_medico}
-                                    onChange={handleFichaMedicaChange}
-                                    className={inputClasses}
-                                />
+                                <label className={labelClasses}>Archivo Médico (URL, PDF o imagen)</label>
+                                <div className="flex gap-4 mb-2">
+                                    <label>
+                                        <input
+                                            type="radio"
+                                            name="archivo_medico_tipo"
+                                            value="link"
+                                            checked={archivoMedicoTipo === "link"}
+                                            onChange={handleArchivoMedicoTipoChange}
+                                        />{" "}
+                                        Link
+                                    </label>
+                                    <label>
+                                        <input
+                                            type="radio"
+                                            name="archivo_medico_tipo"
+                                            value="file"
+                                            checked={archivoMedicoTipo === "file"}
+                                            onChange={handleArchivoMedicoTipoChange}
+                                        />{" "}
+                                        Archivo (PDF/JPG/PNG)
+                                    </label>
+                                </div>
+                                {archivoMedicoTipo === "link" ? (
+                                    <input
+                                        type="text"
+                                        name="archivo_medico"
+                                        value={fichaMedica.archivo_medico}
+                                        onChange={handleFichaMedicaChange}
+                                        className={inputClasses}
+                                        placeholder="Pega aquí el enlace al archivo"
+                                    />
+                                ) : (
+                                    <input
+                                        type="file"
+                                        accept="application/pdf,image/jpeg,image/png"
+                                        onChange={handleArchivoMedicoFileChange}
+                                        className={inputClasses}
+                                    />
+                                )}
                             </div>
                         </div>
                     </div>
