@@ -28,7 +28,7 @@ const FichaMedica = sequelize.define('FichaMedica', {
     allowNull: true,
   },
   documento: {
-    type: DataTypes.STRING,
+    type: DataTypes.BLOB('long'),
     allowNull: true,
   },
   id_jugador: {

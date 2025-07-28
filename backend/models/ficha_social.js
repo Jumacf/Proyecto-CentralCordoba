@@ -1,7 +1,7 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../db/test-db');
 
-const FichaSocial = sequelize.define('FichaSocial', {
+const ficha_social = sequelize.define('FichaSocial', {
   id_ficha_social: {
     type: DataTypes.INTEGER,
     primaryKey: true,
@@ -50,4 +50,4 @@ const FichaSocial = sequelize.define('FichaSocial', {
   timestamps: false
 });
 
-module.exports = FichaSocial;
+module.exports = ficha_social;
