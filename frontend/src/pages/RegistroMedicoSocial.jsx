@@ -121,7 +121,7 @@ const RegistroMedicoSocial = () => {
             if (archivoMedicoTipo === "file" && archivoMedicoFile) {
                 const formData = new FormData();
                 formData.append("archivo", archivoMedicoFile);
-                const resArchivo = await fetch("http://localhost:3000/api/upload", {
+                const resArchivo = await fetch("http://localhost:3000/api/ficha_medicaC", {
                     method: "POST",
                     body: formData,
                 });
@@ -134,7 +134,7 @@ const RegistroMedicoSocial = () => {
             if (archivoSocialTipo === "file" && archivoSocialFile) {
                 const formData = new FormData();
                 formData.append("archivo", archivoSocialFile);
-                const resArchivo = await fetch("http://localhost:3000/api/upload", {
+                const resArchivo = await fetch("http://localhost:3000/api/ficha_socialC", {
                     method: "POST",
                     body: formData,
                 });

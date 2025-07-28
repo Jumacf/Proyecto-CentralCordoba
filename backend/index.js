@@ -3,8 +3,6 @@ const cors = require('cors');
 const multer = require('multer'); // <- Añadido
 const app = express();
 
-const uploadRoutes = require('./routes/uploadRoutes');
-app.use('/api', uploadRoutes);
 
 // 1. Importa la instancia de Sequelize.
 const sequelize = require('./db/test-db');
@@ -39,7 +37,7 @@ app.use('/api/usuarios', require('./routes/usuariosRoutes'));
 app.use('/api/personal', require('./routes/personalRoutes'));
 
 // SUBIR DOCUMENTO FICHA MÉDICA
-app.post('/api/ficha-medica/documento/:id', upload.single('documento'), async (req, res) => {
+app.post('/api/ficha_medica/documento/:id', upload.single('documento'), async (req, res) => {
   try {
     const ficha = await FichaMedica.findByPk(req.params.id);
     if (!ficha) return res.status(404).json({ mensaje: 'Ficha médica no encontrada' });
@@ -55,7 +53,7 @@ app.post('/api/ficha-medica/documento/:id', upload.single('documento'), async (r
 });
 
 // SUBIR ARCHIVO FICHA SOCIAL
-app.post('/api/ficha-social/archivo/:id', upload.single('archivo'), async (req, res) => {
+app.post('/api/ficha_social/archivo/:id', upload.single('archivo'), async (req, res) => {
   try {
     const ficha = await FichaSocial.findByPk(req.params.id);
     if (!ficha) return res.status(404).json({ mensaje: 'Ficha social no encontrada' });
