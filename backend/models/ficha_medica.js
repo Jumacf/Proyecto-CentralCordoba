@@ -27,10 +27,19 @@ const FichaMedica = sequelize.define('FichaMedica', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
+    createdAt: {
+        type: DataTypes.DATE,
+      },
+      updatedAt: {
+        type: DataTypes.DATE,
+      },
   documento: {
     type: DataTypes.BLOB('long'),
     allowNull: true,
   },
+  id_archivo: { type: DataTypes.INTEGER, allowNull: true }, // <- NUEVO
+// documento: { type: DataTypes.BLOB('long') }  // (opcional) ya no se usa
+
   id_jugador: {
     type: DataTypes.INTEGER,
     allowNull: false,

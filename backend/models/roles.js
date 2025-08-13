@@ -8,6 +8,12 @@ const Rol = sequelize.define('Rol', {
     autoIncrement: true,
     allowNull: false,
   },
+    createdAt: {
+        type: DataTypes.DATE,
+      },
+      updatedAt: {
+        type: DataTypes.DATE,
+      },
   nombre: {
     type: DataTypes.STRING(30),
     allowNull: true,

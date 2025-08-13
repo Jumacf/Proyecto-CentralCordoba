@@ -40,6 +40,12 @@ const JugadorPartido = sequelize.define('JugadorPartido', {
     type: DataTypes.STRING,
     allowNull: true,
   },
+    createdAt: {
+        type: DataTypes.DATE,
+      },
+      updatedAt: {
+        type: DataTypes.DATE,
+      },
   goles: {
     type: DataTypes.INTEGER,
     allowNull: true,

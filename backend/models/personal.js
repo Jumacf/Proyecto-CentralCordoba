@@ -28,6 +28,12 @@ const Personal = sequelize.define('Personal', {
     type: DataTypes.DATE,
     allowNull: true,
   },
+    createdAt: {
+        type: DataTypes.DATE,
+      },
+      updatedAt: {
+        type: DataTypes.DATE,
+      },
   motivo_baja: {
     type: DataTypes.TEXT,
     allowNull: true,

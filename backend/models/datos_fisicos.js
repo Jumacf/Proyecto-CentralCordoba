@@ -13,6 +13,13 @@ const DatosFisicos = sequelize.define('DatosFisicos', {
     type: DataTypes.INTEGER,
     allowNull: false
   },
+
+    createdAt: {
+        type: DataTypes.DATE,
+      },
+      updatedAt: {
+        type: DataTypes.DATE,
+      },
   altura: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
   peso: { type: DataTypes.DECIMAL(10, 2), allowNull: true },
   velocidad: { type: DataTypes.DECIMAL(10, 2), allowNull: true },

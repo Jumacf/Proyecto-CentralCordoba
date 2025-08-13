@@ -39,6 +39,9 @@ const ficha_social = sequelize.define('FichaSocial', {
       key: 'id_personal'
     }
   },
+  id_archivo: { type: DataTypes.INTEGER, allowNull: true }, // <- NUEVO
+// archivo: { type: DataTypes.BLOB('long') }   // (opcional) ya no se usa
+
   createdAt: {
     type: DataTypes.DATE
   },

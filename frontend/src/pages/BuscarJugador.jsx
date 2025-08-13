@@ -27,7 +27,7 @@ const BuscarJugador = () => {
 
   // State for search filters
   const [searchFilters, setSearchFilters] = useState({
-    nombre: "Juan",
+    nombre: "",
     apellido: "",
     dni: "",
     direccion: "",
@@ -56,6 +56,7 @@ const BuscarJugador = () => {
   const [activeSection, setActiveSection] = useState("tecnicos"); // New state for active section in details view
 
   const debounceTimeoutRef = useRef(null);
+  const controllerRef = useRef(null);
 
   const handleSearchFilterChange = (e) => {
     setSearchFilters({ ...searchFilters, [e.target.name]: e.target.value });
@@ -66,51 +67,48 @@ const BuscarJugador = () => {
     setSearchResults([]);
     setSearchLoading(true);
 
-    const params = new URLSearchParams();
-    Object.entries(searchFilters).forEach(([key, value]) => {
-      if (value) params.append(key, value);
-    });
+    // cancelar request anterior si existía
+    if (controllerRef.current) controllerRef.current.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
 
-    // Permitir búsqueda si hay al menos un filtro, o si género está seleccionado, o si no hay ninguno (mostrar todos)
-    // El backend debe soportar devolver todos los jugadores si no hay filtros
-    // Por ejemplo, si solo genero está, buscar por genero; si nada, traer todos
-
- try {
-  console.log("URL de búsqueda:", `http://localhost:3000/api/jugadores?${params.toString()}`);
-  const res = await fetch(`http://localhost:3000/api/jugadores?${params.toString()}`);
-  
-  if (!res.ok) {
-    // Intenta obtener más info del error
-    let errorData;
     try {
-      errorData = await res.json();
-    } catch (jsonError) {
-      console.error("No se pudo parsear el error como JSON", jsonError);
+      const params = new URLSearchParams();
+      Object.entries(searchFilters).forEach(([key, value]) => {
+        const v = (value ?? "").toString().trim();
+        if (v) params.append(key, v);
+      });
+
+      const url = `http://localhost:3000/api/jugadores?${params.toString()}`;
+      console.log("URL de búsqueda:", url);
+
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) {
+        const t = await res.text().catch(() => "");
+        throw new Error(`Error al buscar jugadores. Status: ${res.status} ${t}`);
+      }
+
+      const data = await res.json();
+      setSearchResults(Array.isArray(data) ? data : []); // 👈 GUARDAMOS RESULTADOS
+      if (!data || data.length === 0) setSearchMessage("Sin resultados");
+    } catch (error) {
+      if (error.name === "AbortError") return; // se canceló por cambio de filtros
+      console.error("Error en fetch buscar jugadores:", error);
+      setSearchMessage(`Error: ${error.message}`);
+    } finally {
+      setSearchLoading(false); // 👈 CERRAMOS SPINNER SÍ O SÍ
+      controllerRef.current = null;
     }
-    throw new Error(errorData?.message || `Error al buscar jugadores. Status: ${res.status}`);
-  }
-
-  const data = await res.json();
-  // Aquí hacés lo que corresponda con 'data'
-} catch (error) {
-  console.error("Error en fetch buscar jugadores:", error);
-  setSearchMessage(`Error: ${error.message}`);
-}
-
   };
 
   useEffect(() => {
-    if (debounceTimeoutRef.current) {
-      clearTimeout(debounceTimeoutRef.current);
-    }
+    if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
     debounceTimeoutRef.current = setTimeout(() => {
       performSearch();
     }, 500);
-
     return () => {
-      if (debounceTimeoutRef.current) {
-        clearTimeout(debounceTimeoutRef.current);
-      }
+      if (debounceTimeoutRef.current) clearTimeout(debounceTimeoutRef.current);
+      if (controllerRef.current) controllerRef.current.abort();
     };
   }, [searchFilters]);
 

@@ -34,7 +34,13 @@ const Partido = sequelize.define('Partido', {
       model: 'jugador',
       key: 'id_jugador'
     }
-  }
+  },
+   createdAt: {
+      type: DataTypes.DATE,
+    },
+    updatedAt: {
+      type: DataTypes.DATE,
+    },
 }, {
   tableName: 'partidos',
   timestamps: true,

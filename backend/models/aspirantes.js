@@ -56,6 +56,12 @@ const Aspirante = sequelize.define('Aspirante', {
     type: DataTypes.STRING(30),
     allowNull: true,
   },
+    createdAt: {
+        type: DataTypes.DATE,
+      },
+      updatedAt: {
+        type: DataTypes.DATE,
+      },
   genero: {
     type: DataTypes.STRING(20),
     allowNull: true,

@@ -34,6 +34,12 @@ const Usuario = sequelize.define('Usuario', {
     allowNull: true,
 
   },
+    createdAt: {
+        type: DataTypes.DATE,
+      },
+      updatedAt: {
+        type: DataTypes.DATE,
+      },
   motivo_baja: {
     type: DataTypes.TEXT,
     allowNull: true,
