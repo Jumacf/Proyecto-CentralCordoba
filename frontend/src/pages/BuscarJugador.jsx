@@ -448,7 +448,7 @@ const BuscarJugador = () => {
         </div>
       )}
 
-      {/* Search Results Table */}
+      {/* Search Results Table (vista compacta: detalles solo en "Ver Detalles") */}
       {searchResults.length > 0 && (
         <div className="mt-6 overflow-x-auto shadow-lg rounded-lg">
           <h3 className="text-lg font-medium text-gray-800 mb-2">Resultados Encontrados:</h3>
@@ -458,13 +458,7 @@ const BuscarJugador = () => {
                 <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tl-lg">DNI</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Nombre</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Apellido</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Dirección</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Ciudad</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Provincia/Estado</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Nacionalidad</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Fecha Nac.</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Edad</th> {/* Nueva columna */}
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Género</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Edad</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tr-lg">Acciones</th>
               </tr>
             </thead>
@@ -474,37 +468,44 @@ const BuscarJugador = () => {
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.dni}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nombre}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.apellido}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.direccion || "N/A"}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.ciudad || "N/A"}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.provincia || "N/A"}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nacionalidad || "N/A"}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.fecha_nacimiento ? jugador.fecha_nacimiento.split('T')[0] : "N/A"}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{calcularEdad(jugador.fecha_nacimiento)}</td> {/* Edad */}
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.genero || "N/A"}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{calcularEdad(jugador.fecha_nacimiento)}</td>
+
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium flex gap-2">
                     <button
                       onClick={() => handleSelectPlayerForStatus(jugador)}
-                      className="px-3 py-1 bg-blue-100 text-blue-700 border border-blue-300 rounded hover:bg-blue-600 hover:text-white transition"
+                      className="px-3 py-1 bg-blue-100 text-blue-700 border border-blue-300 rounded hover:bg-blue-600 hover:text-white transition flex items-center"
                       title="Gestionar Estado"
+                      aria-label={`Gestionar estado de ${jugador.nombre} ${jugador.apellido}`}
                     >
-                      Gestionar Estado
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.707a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
                     </button>
+
                     <button
                       onClick={() => handleDeletePlayer(jugador)}
-                      className="px-3 py-1 bg-red-100 text-red-700 border border-red-300 rounded hover:bg-red-600 hover:text-white transition"
+                      className="px-3 py-1 bg-red-100 text-red-700 border border-red-300 rounded hover:bg-red-600 hover:text-white transition flex items-center"
                       title="Eliminar"
+                      aria-label={`Eliminar a ${jugador.nombre} ${jugador.apellido}`}
                     >
-                      Eliminar
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path d="M6 2a1 1 0 00-1 1v1H3a1 1 0 100 2h14a1 1 0 100-2h-2V3a1 1 0 00-1-1H6zM7 7a1 1 0 011 1v6a1 1 0 11-2 0V8a1 1 0 011-1zm5 0a1 1 0 011 1v6a1 1 0 11-2 0V8a1 1 0 011-1z" />
+                      </svg>
                     </button>
+
                     <button
                       onClick={() => {
                         setSelectedPlayer(jugador);
                         setActiveSection("tecnicos");
                       }}
-                      className="px-3 py-1 bg-green-100 text-green-700 border border-green-300 rounded hover:bg-green-600 hover:text-white transition"
+                      className="px-3 py-1 bg-green-100 text-green-700 border border-green-300 rounded hover:bg-green-600 hover:text-white transition flex items-center"
                       title="Ver Detalles"
+                      aria-label={`Ver detalles de ${jugador.nombre} ${jugador.apellido}`}
                     >
-                      Ver Detalles
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <path d="M10 3C6.1 3 2.73 5.11 1 8c1.73 2.89 5.1 5 9 5s7.27-2.11 9-5c-1.73-2.89-5.1-5-9-5zm0 8a3 3 0 110-6 3 3 0 010 6z" />
+                        <path d="M10 7a1 1 0 100 2 1 1 0 000-2z" />
+                      </svg>
                     </button>
                   </td>
                 </tr>

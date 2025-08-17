@@ -2,7 +2,7 @@
 const { Sequelize } = require('sequelize');
 
 
-const sequelize = new Sequelize('juvenilescentraldb', 'root', 'root', {
+const sequelize = new Sequelize('juvenilescentralcordobadb', 'root', 'root', {
 
 
   host: 'localhost',  // Cambié '127.0.0.1' por 'localhost' según tu configuración de Workbench

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { NavLink } from "react-router-dom";
 import masIcon from "../assets/icons/plus-solid.svg";
 import houseIcon from "../assets/icons/house-solid.svg";
@@ -6,97 +6,129 @@ import peopleIcon from "../assets/icons/people-solid.svg";
 import calendarIcon from "../assets/icons/calendar-days-solid.svg";
 import logOutIcon from "../assets/icons/log-out-solid.svg";
 
+const items = [
+  { to: "/", label: "Panel Principal", icon: houseIcon, end: true },
+  { to: "/registrar-jugador", label: "Registrar Jugador", icon: masIcon },
+  { to: "/registrar-aspirante", label: "Registrar Aspirante", icon: masIcon },
+  {
+    to: "/registrar-personal",
+    label: "Registrar/Buscar Personal",
+    icon: peopleIcon,
+    // subitems para el menú desplegable
+    children: [
+      { to: "/registrar-personal", label: "Registrar Personal" },
+      { to: "/buscar-personal", label: "Buscar Personal" },
+      { to: "/personal-listado", label: "Listado de Personal" },
+    ],
+  },
+  { to: "/partido-gestion", label: "Gestión de Partido", icon: calendarIcon },
+  { to: "/registrar-ficha", label: "Registrar Ficha Social/Médica", icon: peopleIcon },
+];
+
 const SideBar = () => {
+  const [collapsed, setCollapsed] = useState(true);
+
+  const navClass = ({ isActive }) =>
+    `relative group flex items-center gap-3 px-3 py-2 rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-red-800 focus:ring-offset-2
+     ${isActive ? "bg-red-800 text-white" : "text-gray-700 hover:bg-gray-100"}`;
+
   return (
-    <aside className="h-screen w-64 bg-white shadow-lg flex py-8">
-      <nav className="w-full px-4 h-[100%]">
-        <NavLink
-          to="/"
-          className={({ isActive }) =>
-            `flex px-4 py-2 rounded font-medium transition-colors ${isActive
-              ? "bg-red-800 text-white"
-              : "text-gray-700 hover:bg-gray-100"
-            }`
-          }
+    <aside
+      translate="no"
+      className={`h-dvh ${collapsed ? "w-20" : "w-64"} bg-white shadow-lg flex flex-col py-4 transition-all duration-300 sticky top-0`}
+      aria-label="Barra lateral de navegación"
+    >
+      {/* Header + Toggle */}
+      <div className="px-3 mb-2 flex items-center justify-between">
+        {!collapsed && <span className="text-sm font-semibold text-gray-600">Menú</span>}
+        <button
+          type="button"
+          aria-label={collapsed ? "Expandir menú" : "Colapsar menú"}
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((v) => !v)}
+          className="ml-auto inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-red-800"
+          title={collapsed ? "Expandir" : "Colapsar"}
         >
-          <img src={houseIcon} alt="House" className="mr-3 w-5 h-5" />
-          Panel Principal
-        </NavLink>
+          {/* Ícono chevron simple (inline SVG) */}
+          <svg viewBox="0 0 24 24" className={`w-5 h-5 transition-transform ${collapsed ? "" : "rotate-180"}`} fill="currentColor">
+            <path d="M8.12 9.29a1 1 0 0 1 1.41 0L12 11.76l2.47-2.47a1 1 0 0 1 1.41 1.41l-3.18 3.18a1 1 0 0 1-1.41 0L8.12 10.7a1 1 0 0 1 0-1.41z"/>
+          </svg>
+        </button>
+      </div>
 
-        <NavLink
-          to="/registrar-jugador"
-          className={({ isActive }) =>
-            `flex px-4 py-2 rounded font-medium transition-colors ${isActive
-              ? "bg-red-800 text-white"
-              : "text-gray-700 hover:bg-gray-100"
-            }`
-          }
-        >
-          <img src={masIcon} alt="Usuario" className="mr-3 w-5 h-5" />
-          Registrar Jugador
-        </NavLink>
+      {/* Nav */}
+      <nav role="navigation" className="w-full px-3 flex-1 overflow-y-auto">
+        {items.map(({ to, label, icon, end, children }) =>
+          children ? (
+            // Item con submenú desplegable al pasar el cursor
+            <div key={to} className="relative group">
+              <NavLink to={to} end={end} className={navClass} title={collapsed ? label : undefined}>
+                <img src={icon} alt={label} className="w-5 h-5 shrink-0" />
+                <span className={`${collapsed ? "sr-only" : "block"} text-sm font-medium`}>{label}</span>
 
-        <NavLink
-          to="/registrar-aspirante"
-          className={({ isActive }) =>
-            `flex px-4 py-2 rounded font-medium transition-colors ${isActive
-              ? "bg-red-800 text-white"
-              : "text-gray-700 hover:bg-gray-100"
-            }`
-          }
-        >
-          <img src={masIcon} alt="Aspirante" className="mr-3 w-5 h-5" />
-          Registrar Aspirante
-        </NavLink>
+                {collapsed && (
+                  <span
+                    className="pointer-events-none absolute left-full ml-2 whitespace-nowrap rounded-md bg-gray-900 px-2 py-1 text-xs text-white opacity-0 shadow
+                               group-hover:opacity-100 transition-opacity"
+                    role="tooltip"
+                  >
+                    {label}
+                  </span>
+                )}
+              </NavLink>
 
-                
-        {/* ENLACE PARA REGISTRAR/BUSCAR PERSONAL */}
-        <NavLink
-          to="/registrar-personal"
-          className={({ isActive }) =>
-            `flex px-4 py-2 rounded font-medium transition-colors ${isActive
-              ? "bg-red-800 text-white"
-              : "text-gray-700 hover:bg-gray-100"
-            }`
-          }
-        >
-          <img src={peopleIcon} alt="Personal" className="mr-3 w-5 h-5" />
-          Registrar/Buscar Personal
-        </NavLink>
-        {/* FIN ENLACE REGISTRAR/BUSCAR PERSONAL */}
+              {/* Submenú: aparece al hover. Si la barra está colapsada se posiciona a la derecha, si está expandida aparece debajo */}
+              <div
+                role="menu"
+                className={`absolute z-20 rounded-md bg-white shadow-lg opacity-0 pointer-events-none transition-opacity
+                            group-hover:opacity-100 group-hover:pointer-events-auto
+                            ${collapsed ? "left-full top-0 ml-2" : "left-0 mt-1 w-full"}`}
+              >
+                {children.map((sub) => (
+                  <NavLink
+                    key={sub.to}
+                    to={sub.to}
+                    className={({ isActive }) =>
+                      `block px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 ${isActive ? "bg-red-800 text-white" : ""}`
+                    }
+                    role="menuitem"
+                  >
+                    {sub.label}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <NavLink key={to} to={to} end={end} className={navClass} title={collapsed ? label : undefined}>
+              <img src={icon} alt={label} className="w-5 h-5 shrink-0" />
+              <span className={`${collapsed ? "sr-only" : "block"} text-sm font-medium`}>{label}</span>
 
-        {/* ENLACE PARA GESTIÓN DE PARTIDO */}
-        <NavLink
-          to="/partido-gestion"
-          className={({ isActive }) =>
-            `flex px-4 py-2 rounded font-medium transition-colors ${isActive
-              ? "bg-red-800 text-white"
-              : "text-gray-700 hover:bg-gray-100"
-            }`
-          }
-        >
-          <img src={calendarIcon} alt="Gestión Partido" className="mr-3 w-5 h-5" />
-          Gestión de Partido
-        </NavLink>
-        {/* FIN ENLACE GESTIÓN DE PARTIDO */}
+              {collapsed && (
+                <span
+                  className="pointer-events-none absolute left-full ml-2 whitespace-nowrap rounded-md bg-gray-900 px-2 py-1 text-xs text-white opacity-0 shadow
+                             group-hover:opacity-100 transition-opacity"
+                  role="tooltip"
+                >
+                  {label}
+                </span>
+              )}
+            </NavLink>
+          )
+        )}
 
-        
-        <NavLink
-          to="/registrar-ficha"
-          className={({ isActive }) =>
-            `flex px-4 py-2 rounded font-medium transition-colors ${isActive
-              ? "bg-red-800 text-white"
-              : "text-gray-700 hover:bg-gray-100"
-            }`
-          }
-        >
-          <img src={peopleIcon} alt="Ficha" className="mr-3 w-5 h-5" />
-          Registrar Ficha Social/Médica
-        </NavLink>
-
-        <NavLink to="/login" className="flex px-4 py-2 center items-center">
-          <img src={logOutIcon} alt="Log-out" className="mr-3 w-5 h-5" />
-          Cerrar Sesión
+        {/* Cerrar sesión */}
+        <NavLink to="/login" className={navClass} title={collapsed ? "Cerrar Sesión" : undefined}>
+          <img src={logOutIcon} alt="Cerrar Sesión" className="w-5 h-5 shrink-0" />
+          <span className={`${collapsed ? "sr-only" : "block"} text-sm font-medium`}>Cerrar Sesión</span>
+          {collapsed && (
+            <span
+              className="pointer-events-none absolute left-full ml-2 whitespace-nowrap rounded-md bg-gray-900 px-2 py-1 text-xs text-white opacity-0 shadow
+                         group-hover:opacity-100 transition-opacity"
+              role="tooltip"
+            >
+              Cerrar Sesión
+            </span>
+          )}
         </NavLink>
       </nav>
     </aside>

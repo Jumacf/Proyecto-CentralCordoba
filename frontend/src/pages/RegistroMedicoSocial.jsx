@@ -5,6 +5,80 @@ const inputClasses =
   "mt-1 p-2 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-[#a30815] focus:border-[#a30815] sm:text-sm";
 const labelClasses = "block text-sm font-medium text-gray-700";
 
+/** === Micro-servicio de archivos === */
+const UPLOADS_BASE = "http://localhost:4001";
+const API_KEY_UPLOADS = "super-secreta-123";
+
+// Sube archivo a Ficha Social por id_ficha_social
+async function subirArchivoSocialMicro({ idFichaSocial, file }) {
+  const form = new FormData();
+  form.append("archivo", file); // 👈 nombre EXACTO
+
+  const res = await fetch(`${UPLOADS_BASE}/api/social/${idFichaSocial}/archivo`, {
+    method: "POST",
+    headers: { "x-api-key": API_KEY_UPLOADS }, // NO setear Content-Type
+    body: form,
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new Error(`Error al subir archivo social: ${res.status} ${t}`);
+  }
+  return res.json();
+}
+
+// Sube archivo a Ficha Médica por id_ficha_medica
+async function subirDocumentoMedicoMicro({ idFichaMedica, file }) {
+  const form = new FormData();
+  form.append("archivo", file);
+
+  const res = await fetch(`${UPLOADS_BASE}/api/medica/${idFichaMedica}/documento`, {
+    method: "POST",
+    headers: { "x-api-key": API_KEY_UPLOADS },
+    body: form,
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => "");
+    throw new Error(`Error al subir documento médico: ${res.status} ${t}`);
+  }
+  return res.json();
+}
+
+/** === Helper: extraer IDs de múltiples formatos de respuesta === */
+const extraerIdsFichas = (data) => {
+  const idFichaMedica =
+    data?.id_ficha_medica ??
+    data?.fichaMedica?.id_ficha_medica ??
+    data?.ficha_medica?.id_ficha_medica ??
+    null;
+
+  const idFichaSocial =
+    data?.id_ficha_social ??
+    data?.fichaSocial?.id_ficha_social ??
+    data?.ficha_social?.id_ficha_social ??
+    null;
+
+  return { idFichaMedica, idFichaSocial };
+};
+
+/** === Helper: si el backend no devuelve IDs, obtener los más recientes del jugador === */
+async function obtenerIdsRecientesPorJugador(idJugador) {
+  const r = await fetch(`http://localhost:3000/api/director/jugador/${idJugador}/fichas`);
+  if (!r.ok) throw new Error(`No se pudieron consultar fichas del jugador (${r.status})`);
+  const data = await r.json();
+
+  const medicas = Array.isArray(data.medicas) ? data.medicas : [];
+  const sociales = Array.isArray(data.sociales) ? data.sociales : [];
+
+  // Tomamos el mayor id como “la última”
+  const idFichaMedica =
+    medicas.length ? medicas.reduce((max, f) => Math.max(max, Number(f.id_ficha_medica || 0)), 0) : null;
+
+  const idFichaSocial =
+    sociales.length ? sociales.reduce((max, f) => Math.max(max, Number(f.id_ficha_social || 0)), 0) : null;
+
+  return { idFichaMedica: idFichaMedica || null, idFichaSocial: idFichaSocial || null };
+}
+
 const RegistroMedicoSocial = () => {
   const [busqueda, setBusqueda] = useState("");
   const [resultados, setResultados] = useState([]);
@@ -30,6 +104,7 @@ const RegistroMedicoSocial = () => {
   const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
   const [mensaje, setMensaje] = useState("");
   const [loading, setLoading] = useState(false);
+
   const [archivoMedicoFile, setArchivoMedicoFile] = useState(null);
   const [archivoMedicoTipo, setArchivoMedicoTipo] = useState("link"); // "link" | "file"
   const [archivoSocialFile, setArchivoSocialFile] = useState(null);
@@ -44,28 +119,21 @@ const RegistroMedicoSocial = () => {
     return limpio;
   };
 
-  async function subirPorProxy(tipo, file) {
-    const form = new FormData();
-    form.append("archivo", file); // campo: "archivo"
-    const resp = await fetch(`http://localhost:3000/api/uploads/${tipo}`, {
-      method: "POST",
-      body: form,
-    });
-    if (!resp.ok) {
-      const t = await resp.text().catch(() => "");
-      throw new Error(`Fallo subida ${tipo}: ${t || resp.status}`);
-    }
-    const data = await resp.json();
-    // Microservicio devuelve {mensaje, id}; usamos id (PK en su tabla)
-    return data.id;
-  }
-
   // Efectos
   useEffect(() => {
     fetch("http://localhost:3000/api/personal/buscar")
-      .then((res) => res.json())
-      .then((data) => setPersonalList(data))
-      .catch(() => setPersonalList([]));
+      .then((res) => {
+        if (!res.ok) throw new Error("Error al cargar personal");
+        return res.json();
+      })
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error("Respuesta inesperada de personal");
+        setPersonalList(data);
+      })
+      .catch((err) => {
+        setPersonalList([]);
+        setMensaje("Error al cargar personal: " + err.message);
+      });
   }, []);
 
   // Búsqueda jugadores
@@ -76,9 +144,7 @@ const RegistroMedicoSocial = () => {
     if (!busqueda.trim()) return;
     try {
       const res = await fetch(
-        `http://localhost:3000/api/jugadores/buscar?query=${encodeURIComponent(
-          busqueda
-        )}`
+        `http://localhost:3000/api/jugadores/buscar?query=${encodeURIComponent(busqueda)}`
       );
       if (!res.ok) throw new Error("No se encontraron jugadores");
       const jugadores = await res.json();
@@ -132,20 +198,7 @@ const RegistroMedicoSocial = () => {
       if (!idJugador) throw new Error("Debe seleccionar un jugador antes de registrar la ficha.");
       if (!personal) throw new Error("Debe seleccionar el personal que realizó el registro.");
 
-      // 1) Subir archivos si corresponde
-      let idArchivoMedica = null;
-      let idArchivoSocial = null;
-
-      if (archivoMedicoTipo === "file") {
-        if (!archivoMedicoFile) throw new Error("Seleccione el archivo médico.");
-        idArchivoMedica = await subirPorProxy("medica", archivoMedicoFile);
-      }
-      if (archivoSocialTipo === "file") {
-        if (!archivoSocialFile) throw new Error("Seleccione el archivo social.");
-        idArchivoSocial = await subirPorProxy("social", archivoSocialFile);
-      }
-
-      // 2) Armar payload y registrar
+      // 1) Armar payload para crear fichas (SIN archivos binarios)
       const fichaMedicaLimpia = limpiarCamposVacios({
         diagnostico: fichaMedica.diagnostico,
         fecha_inicio: fichaMedica.fecha_inicio,
@@ -158,32 +211,55 @@ const RegistroMedicoSocial = () => {
         situacion_social: fichaSocial.situacion_social,
       });
 
-      const payload = {
+      const payloadCrear = {
         idJugador,
         id_personal: Number(personal),
         fecha,
         ...fichaMedicaLimpia,
         ...fichaSocialLimpia,
-        // IDs del microservicio (si subieron archivo)
-        id_archivo_medica: idArchivoMedica,
-        id_archivo_social: idArchivoSocial,
-        // URLs directas si eligen "link"
+        // si eligen "link", mandamos las URLs para registrar referencia
         url_medica: archivoMedicoTipo === "link" ? (fichaMedica.archivo_medico || null) : null,
         url_social: archivoSocialTipo === "link" ? (fichaSocial.archivo || null) : null,
       };
 
-      const resp = await fetch("http://localhost:3000/api/fichas/registrar", {
+      // 2) Registrar fichas en backend principal
+      const respCrear = await fetch("http://localhost:3000/api/fichas/registrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(payloadCrear),
       });
-      if (!resp.ok) {
-        const t = await resp.text().catch(() => "");
-        throw new Error(`Error al registrar fichas: ${t || resp.status}`);
+
+      if (!respCrear.ok) {
+        const t = await respCrear.text().catch(() => "");
+        throw new Error(`Error al registrar fichas: ${t || respCrear.status}`);
       }
 
-      // 3) Reset
-      setMensaje("¡Ficha médica y social registradas correctamente!");
+      const dataCrear = await respCrear.json();
+      let { idFichaMedica, idFichaSocial } = extraerIdsFichas(dataCrear);
+
+      // 🔁 Fallback: si vamos a subir archivo y falta ID, consultar últimas fichas del jugador
+      if (archivoMedicoTipo === "file" && archivoMedicoFile && !idFichaMedica) {
+        const ids = await obtenerIdsRecientesPorJugador(idJugador);
+        idFichaMedica = ids.idFichaMedica;
+        if (!idFichaMedica) throw new Error("No se pudo obtener id_ficha_medica para subir el archivo.");
+      }
+
+      if (archivoSocialTipo === "file" && archivoSocialFile && !idFichaSocial) {
+        const ids = await obtenerIdsRecientesPorJugador(idJugador);
+        idFichaSocial = ids.idFichaSocial;
+        if (!idFichaSocial) throw new Error("No se pudo obtener id_ficha_social para subir el archivo.");
+      }
+
+      // 3) Subir archivos al micro-servicio si corresponde
+      if (archivoMedicoTipo === "file" && archivoMedicoFile) {
+        await subirDocumentoMedicoMicro({ idFichaMedica, file: archivoMedicoFile });
+      }
+      if (archivoSocialTipo === "file" && archivoSocialFile) {
+        await subirArchivoSocialMicro({ idFichaSocial, file: archivoSocialFile });
+      }
+
+      // 4) Reset UI
+      setMensaje("✅ Fichas registradas y archivos subidos correctamente");
       setFichaMedica({
         diagnostico: "",
         fecha_inicio: "",
@@ -270,7 +346,7 @@ const RegistroMedicoSocial = () => {
                 <label className={labelClasses}>Situación Social</label>
                 <textarea
                   name="situacion_social"
-                  value={fichaSocial.situacion_social}
+                  value={fichaSocial.situacion_social || ""}
                   onChange={handleFichaSocialChange}
                   className={inputClasses}
                   rows={3}
@@ -304,7 +380,7 @@ const RegistroMedicoSocial = () => {
                   <input
                     type="text"
                     name="archivo"
-                    value={fichaSocial.archivo}
+                    value={fichaSocial.archivo || ""}
                     onChange={handleFichaSocialChange}
                     className={inputClasses}
                     placeholder="Pega aquí el enlace al archivo"
@@ -327,7 +403,7 @@ const RegistroMedicoSocial = () => {
                 <label className={labelClasses}>Diagnóstico de la lesión</label>
                 <textarea
                   name="diagnostico"
-                  value={fichaMedica.diagnostico}
+                  value={fichaMedica.diagnostico || ""}
                   onChange={handleFichaMedicaChange}
                   className={`${inputClasses} resize-y`}
                   rows={3}
@@ -338,7 +414,7 @@ const RegistroMedicoSocial = () => {
                 <input
                   type="date"
                   name="fecha_inicio"
-                  value={fichaMedica.fecha_inicio}
+                  value={fichaMedica.fecha_inicio || ""}
                   onChange={handleFichaMedicaChange}
                   className={inputClasses}
                 />
@@ -348,7 +424,7 @@ const RegistroMedicoSocial = () => {
                 <input
                   type="date"
                   name="fecha_tentativa_recuperacion"
-                  value={fichaMedica.fecha_tentativa_recuperacion}
+                  value={fichaMedica.fecha_tentativa_recuperacion || ""}
                   onChange={handleFichaMedicaChange}
                   className={inputClasses}
                 />
@@ -358,7 +434,7 @@ const RegistroMedicoSocial = () => {
                 <input
                   type="date"
                   name="fecha_fin"
-                  value={fichaMedica.fecha_fin}
+                  value={fichaMedica.fecha_fin || ""}
                   onChange={handleFichaMedicaChange}
                   className={inputClasses}
                 />
@@ -367,7 +443,7 @@ const RegistroMedicoSocial = () => {
                 <label className={labelClasses}>Observaciones Médicas</label>
                 <textarea
                   name="observaciones"
-                  value={fichaMedica.observaciones}
+                  value={fichaMedica.observaciones || ""}
                   onChange={handleFichaMedicaChange}
                   className={inputClasses}
                   rows={3}
@@ -401,7 +477,7 @@ const RegistroMedicoSocial = () => {
                   <input
                     type="text"
                     name="archivo_medico"
-                    value={fichaMedica.archivo_medico}
+                    value={fichaMedica.archivo_medico || ""}
                     onChange={handleFichaMedicaChange}
                     className={inputClasses}
                     placeholder="Pega aquí el enlace al archivo"

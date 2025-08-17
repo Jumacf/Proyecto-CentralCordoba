@@ -26,6 +26,10 @@ const fichaSocial_getById = async (req, res) => {
 // Crear una nueva ficha social
 const fichaSocial_create = async (req, res) => {
   try {
+    console.log('Payload recibido para crear ficha social:', req.body);
+    if (!req.body.fecha) {
+      return res.status(400).json({ error: "El campo 'fecha' es obligatorio" });
+    }
     const nuevo = await FichaSocial.create(req.body);
     res.status(201).json(nuevo);
   } catch (error) {

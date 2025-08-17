@@ -134,9 +134,16 @@ const GestionPartidos = () => {
   // Cargar personal al montar
   useEffect(() => {
     fetch("http://localhost:3000/api/personal/buscar")
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error("Error al cargar personal");
+        return res.json();
+      })
       .then(data => setPersonalList(data))
-      .catch(() => setPersonalList([]));
+      .catch((err) => {
+        setPersonalList([]);
+        // Puedes mostrar un mensaje de error aquí si lo deseas
+        console.error("Error al cargar personal:", err);
+      });
   }, []);
 
   // Cargar todos los partidos al montar

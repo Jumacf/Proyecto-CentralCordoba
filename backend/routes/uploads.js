@@ -7,14 +7,20 @@ const router = express.Router();
 // Multer en memoria (campo: "archivo")
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 }, // 15MB
+  limits: { fileSize: 15 * 1024 * 1024 },
 });
 
+// =========================
 // POST /api/uploads/:tipo -> reenvía al microservicio /api/upload
-router.post('/uploads/:tipo', upload.single('archivo'), async (req, res) => {
+// =========================
+router.post('/uploads/:tipo', upload.any(), async (req, res) => {
   try {
     console.log('➡️ /api/uploads/:tipo recibido. Params:', req.params);
-    if (!req.file) return res.status(400).json({ error: 'Falta archivo (campo: archivo)' });
+    console.log('req.body:', req.body);
+
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ error: 'Falta archivo (campo: archivo)' });
+    }
 
     const { UPLOADS_BASE_URL, UPLOADS_API_KEY } = process.env;
     if (!UPLOADS_BASE_URL || !UPLOADS_API_KEY) {
@@ -23,23 +29,34 @@ router.post('/uploads/:tipo', upload.single('archivo'), async (req, res) => {
 
     // ✅ Usar Web FormData + Blob nativos (Node 18+)
     const fd = new FormData();
-    const blob = new Blob([req.file.buffer], {
-      type: req.file.mimetype || 'application/octet-stream',
-    });
-    fd.append('archivo', blob, req.file.originalname);
+    for (const file of req.files) {
+      const blob = new Blob([file.buffer], {
+        type: file.mimetype || 'application/octet-stream',
+      });
+      fd.append('archivo', blob, file.originalname);
+    }
+
+    // Reenviar también el campo 'origen' si existe
+    if (req.body.origen) {
+      fd.append('origen', req.body.origen);
+    }
 
     console.log('↗️ Reenviando al microservicio:', `${UPLOADS_BASE_URL}/api/upload`);
 
     const resp = await fetch(`${UPLOADS_BASE_URL}/api/upload`, {
       method: 'POST',
-      headers: { 'x-api-key': UPLOADS_API_KEY }, // NO setear boundaries manualmente
+      headers: { 'x-api-key': UPLOADS_API_KEY },
       body: fd,
-      duplex: 'half', // ⚠️ necesario para streams en Node
+      duplex: 'half',
     });
 
     const text = await resp.text();
     let data;
-    try { data = JSON.parse(text); } catch { data = { raw: text }; }
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { raw: text };
+    }
 
     console.log('↘️ Respuesta del microservicio:', resp.status, data);
     return res.status(resp.status).json(data);
@@ -49,14 +66,29 @@ router.post('/uploads/:tipo', upload.single('archivo'), async (req, res) => {
   }
 });
 
-// GET /api/archivos/:id -> proxy al microservicio
+// =========================
+// GET /api/archivos/:id -> proxy al microservicio con origen
+// =========================
 router.get('/archivos/:id', async (req, res) => {
   try {
     const { UPLOADS_BASE_URL, UPLOADS_API_KEY } = process.env;
-    const r = await fetch(`${UPLOADS_BASE_URL}/api/archivo/${req.params.id}`, {
+
+    // ✅ Tomar el origen desde la query (?origen=...) enviado por el frontend
+    const origen = req.query.origen;
+    if (!origen || !['ficha_social', 'ficha_medica'].includes(origen)) {
+      return res.status(400).json({ error: 'Debe indicar un origen válido: ficha_social o ficha_medica' });
+    }
+
+    console.log(`📂 Solicitando archivo ${req.params.id} desde ${origen}`);
+
+    const r = await fetch(`${UPLOADS_BASE_URL}/api/archivo/${req.params.id}?origen=${origen}`, {
       headers: { 'x-api-key': UPLOADS_API_KEY }
     });
+
+    // Pasar los headers tal cual los devuelve el microservicio
     r.headers.forEach((v, k) => res.setHeader(k, v));
+
+    // Pasar el contenido directamente
     return r.body.pipe(res);
   } catch (e) {
     console.error('❌ Proxy GET archivo', e);
@@ -65,3 +97,4 @@ router.get('/archivos/:id', async (req, res) => {
 });
 
 module.exports = router;
+

@@ -9,7 +9,7 @@ const ficha_social = sequelize.define('FichaSocial', {
   },
   fecha: {
     type: DataTypes.DATE,
-    allowNull: false
+    allowNull: true
   },
   situacion_social: {
     type: DataTypes.TEXT,

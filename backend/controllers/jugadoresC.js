@@ -56,8 +56,8 @@ async function buscarJugadores(req, res) {
     if (query) {
       condicionesJugador = {
         [Op.or]: [
-          where(fn('LOWER', col('nombre')), 'LIKE', `%${query.toLowerCase()}%`),
-          where(fn('LOWER', col('apellido')), 'LIKE', `%${query.toLowerCase()}%`),
+          where(fn('LOWER', col('jugador.nombre')), 'LIKE', `%${query.toLowerCase()}%`),
+          where(fn('LOWER', col('jugador.apellido')), 'LIKE', `%${query.toLowerCase()}%`),
           { dni: { [Op.like]: `%${query}%` } }
         ]
       };

@@ -12,8 +12,8 @@ const {
 router.get('/', fichaSocial_getAll);
 // Obtener una ficha social por ID
 router.get('/:id', fichaSocial_getById);
-// Crear una ficha social
-router.post('/', fichaSocial_create);
+// Crear una ficha social (ahora con /registrar)
+router.post('/registrar', fichaSocial_create);
 // Actualizar una ficha social
 router.put('/:id', fichaSocial_update);
 // Eliminar una ficha social

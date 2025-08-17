@@ -15,11 +15,20 @@ exports.registrarPersonal = async (req, res) => {
 // Buscar personal por nombre, apellido y tipo_personal
 exports.buscarPersonal = async (req, res) => {
     try {
-        const { nombre, apellido, tipo_personal } = req.query;
+        const { nombre, apellido, tipo_personal, query } = req.query;
         const where = {};
-        if (nombre) where.nombre = { [Op.like]: `%${nombre}%` };
-        if (apellido) where.apellido = { [Op.like]: `%${apellido}%` };
-        if (tipo_personal) where.tipo_personal = { [Op.like]: `%${tipo_personal}%` };
+
+        if (query) {
+            where[Op.or] = [
+                { nombre: { [Op.like]: `%${query}%` } },
+                { apellido: { [Op.like]: `%${query}%` } },
+                { tipo_personal: { [Op.like]: `%${query}%` } }
+            ];
+        } else {
+            if (nombre) where.nombre = { [Op.like]: `%${nombre}%` };
+            if (apellido) where.apellido = { [Op.like]: `%${apellido}%` };
+            if (tipo_personal) where.tipo_personal = { [Op.like]: `%${tipo_personal}%` };
+        }
 
         const resultados = await Personal.findAll({ where });
         res.json(resultados);
