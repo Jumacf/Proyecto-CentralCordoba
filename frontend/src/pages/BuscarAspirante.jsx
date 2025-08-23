@@ -275,4 +275,6 @@ const BuscarAspirante = () => {
   );
 };
 
+export const BuscarAspiranteSection = (props) => <BuscarAspirante asSection={true} {...props} />;
+
 export default BuscarAspirante;

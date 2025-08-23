@@ -796,4 +796,5 @@ const BuscarJugador = () => {
   );
 };
 
+export const BuscarJugadorSection = (props) => <BuscarJugador asSection={true} {...props} />;
 export default BuscarJugador;

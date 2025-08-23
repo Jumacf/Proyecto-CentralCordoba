@@ -130,6 +130,31 @@ const SideBar = () => {
             </span>
           )}
         </NavLink>
+
+        <li>
+          <NavLink
+            to="/registrar"
+            className={({ isActive }) =>
+              isActive
+                ? "block px-4 py-2 bg-[#a30815] text-white rounded"
+                : "block px-4 py-2 hover:bg-gray-100 rounded"
+            }
+          >
+            Registrar
+          </NavLink>
+        </li>
+        <li>
+          <NavLink
+            to="/buscar"
+            className={({ isActive }) =>
+              isActive
+                ? "block px-4 py-2 bg-[#a30815] text-white rounded"
+                : "block px-4 py-2 hover:bg-gray-100 rounded"
+            }
+          >
+            Buscar
+          </NavLink>
+        </li>
       </nav>
     </aside>
   );

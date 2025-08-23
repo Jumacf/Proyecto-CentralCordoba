@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import SideBar from "./SideBar";
 import NavBar from "./NavBar";
 
@@ -11,6 +12,13 @@ const Layout = ({ children }) => (
         {children}
       </main>
     </div>
+    <header className="p-4 bg-white shadow">
+      <nav className="flex gap-4 items-center">
+        <Link to="/registrar" className="text-sm px-2 py-1 rounded hover:bg-gray-100">
+          Registrar
+        </Link>
+      </nav>
+    </header>
   </div>
 );
 
