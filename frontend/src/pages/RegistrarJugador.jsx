@@ -466,48 +466,6 @@ const RegistrarJugador = () => {
             <div></div>
           </div>
 
-          {/* --- BÚSQUEDA PARA EDITAR --- */}
-          <h2 className="text-lg font-bold text-gray-800 mt-4 mb-2">Buscar jugador para editar datos técnicos/físicos</h2>
-          <div className="mb-6">
-            <label className={labelClasses}>Buscar jugador (nombre, apellido o documento)</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={busqueda}
-                onChange={(e) => setBusqueda(e.target.value)}
-                className={inputClasses}
-                placeholder="Ej: Juan, Pérez, 30123456"
-              />
-              <button
-                type="button"
-                onClick={buscarJugadores}
-                className="bg-[#a30815] text-white px-4 py-2 rounded font-semibold hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#a30815] transition"
-              >
-                Buscar
-              </button>
-            </div>
-
-            {resultados.length > 0 && (
-              <div className="bg-gray-50 border rounded mt-2 max-h-40 overflow-y-auto">
-                {resultados.map((j) => (
-                  <div
-                    key={j.id_jugador}
-                    className="px-4 py-2 hover:bg-red-100 cursor-pointer"
-                    onClick={() => seleccionarJugador(j)}
-                  >
-                    {j.nombre} {j.apellido} - DNI: {j.dni}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {jugadorSeleccionado && (
-              <div className="mt-2 text-green-700 font-semibold">
-                Jugador seleccionado: {jugadorSeleccionado.nombre} {jugadorSeleccionado.apellido} ({jugadorSeleccionado.dni})
-              </div>
-            )}
-          </div>
-
           {/* --- DATOS TÉCNICOS --- */}
           <h2 className="text-lg font-bold text-gray-800 mt-4 mb-2">Datos técnicos</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

@@ -333,12 +333,20 @@ const BuscarJugador = () => {
         e.preventDefault();
         moveHighlight(-1);
       } else if (e.key === "Enter") {
+        e.preventDefault();
         if (highlightedPlayerId) {
           const p = displayedResults.find(j => j.id_jugador === highlightedPlayerId);
           if (p) {
-            setSelectedPlayer(p);
-            setActiveSection("tecnicos");
-            setHighlightedPlayerId(null);
+            // si el modal ya está abierto, sólo cambiar el jugador mostrado;
+            // si no, abrirlo
+            if (selectedPlayer) {
+              setSelectedPlayer(p);
+              setHighlightedPlayerId(null);
+            } else {
+              setSelectedPlayer(p);
+              setActiveSection("all");
+              setHighlightedPlayerId(null);
+            }
           }
         }
       } else if (e.key.length === 1) {
@@ -348,7 +356,22 @@ const BuscarJugador = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [displayedResults, highlightedPlayerId]);
+  }, [displayedResults, highlightedPlayerId, selectedPlayer]);
+
+  // cerrar modal/form con ESC
+  useEffect(() => {
+    const onEsc = (e) => {
+      if (e.key !== "Escape") return;
+      if (showStatusForm) {
+        setShowStatusForm(false);
+        setSelectedPlayer(null);
+      } else if (selectedPlayer) {
+        setSelectedPlayer(null);
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [selectedPlayer, showStatusForm]);
 
   // scrollear fila highlight al view cuando cambia
   useEffect(() => {
@@ -687,18 +710,26 @@ const BuscarJugador = () => {
                 <tr
                   key={jugador.id_jugador}
                   onClick={() => {
+                    // Si el modal ya está abierto, cambiar directamente el jugador mostrado
+                    if (selectedPlayer) {
+                      setSelectedPlayer(jugador);
+                      setActiveSection("all");
+                      setHighlightedPlayerId(jugador.id_jugador);
+                      return;
+                    }
+                    // comportamiento normal cuando no hay modal abierto:
                     if (highlightedPlayerId === jugador.id_jugador) {
                       // segundo clic: abrir detalles
                       setSelectedPlayer(jugador);
-                      setActiveSection("tecnicos");
+                      setActiveSection("all");
                       setHighlightedPlayerId(null);
                     } else {
                       // primer clic: resaltar fila
                       setHighlightedPlayerId(jugador.id_jugador);
                     }
                   }}
-                  ref={(el) => { rowRefs.current[jugador.id_jugador] = el; }}
-                  className={`transition duration-150 ease-in-out cursor-pointer ${highlightedPlayerId === jugador.id_jugador ? 'bg-gray-200' : 'hover:bg-gray-50'}`}
+                   ref={(el) => { rowRefs.current[jugador.id_jugador] = el; }}
+                   className={`transition duration-150 ease-in-out cursor-pointer ${highlightedPlayerId === jugador.id_jugador ? 'bg-gray-200' : 'hover:bg-gray-50'}`}
                 >
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.dni}</td>
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.nombre}</td>
@@ -730,7 +761,7 @@ const BuscarJugador = () => {
                     </button>
 
                     <button
-                      onClick={(e) => { e.stopPropagation(); setSelectedPlayer(jugador); setActiveSection("tecnicos"); setHighlightedPlayerId(null); }}
+                      onClick={(e) => { e.stopPropagation(); setSelectedPlayer(jugador); setActiveSection("all"); setHighlightedPlayerId(null); }}
                       className="px-3 py-1 bg-green-100 text-green-700 border border-green-300 rounded hover:bg-green-600 hover:text-white transition flex items-center"
                       title="Ver Detalles"
                       aria-label={`Ver detalles de ${jugador.nombre} ${jugador.apellido}`}
@@ -747,14 +778,17 @@ const BuscarJugador = () => {
 
       {/* Player Details (Conditionally rendered) */}
       {selectedPlayer && !showStatusForm && (
-        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50">
-          <div className="relative p-4 bg-white w-full max-w-7xl mx-auto rounded-lg shadow-lg">
+        // overlay no intercepta clicks (pointer-events-none) para que la lista y el menú sigan visibles/interactivos.
+        <div className="fixed inset-0 z-50 pointer-events-none">
+          {/* modal ubicada en la esquina superior derecha; pointer-events-auto para hacerlo interactivo */}
+          <div className="absolute top-16 right-6 w-full max-w-3xl max-h-[80vh] overflow-auto p-4 bg-white rounded-lg shadow-lg pointer-events-auto">
             <JugadorDetalle
+              key={selectedPlayer?.id_jugador} // fuerza remount al cambiar jugador
               jugador={selectedPlayer}
-              onClose={() => setSelectedPlayer(null)}
-              activeSection={activeSection}
-              setActiveSection={setActiveSection}
-            />
+               onClose={() => setSelectedPlayer(null)}
+               activeSection={activeSection}
+               setActiveSection={setActiveSection}
+             />
           </div>
         </div>
       )}
