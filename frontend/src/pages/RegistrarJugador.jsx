@@ -44,6 +44,39 @@ const RegistrarJugador = () => {
   const [jugadorSeleccionado, setJugadorSeleccionado] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  // Lista de países ordenada A-Z y mapeo de provincias/estados por país
+  const countriesList = [
+    'Argentina', 'Brasil', 'Chile', 'Colombia', 'España', 'Estados Unidos', 'Francia', 'Italia', 'México', 'Paraguay', 'Perú', 'Uruguay', 'Venezuela', 'Alemania', 'Bolivia', 'Canadá', 'Portugal', 'Reino Unido', 'Sudáfrica', 'Australia', 'Nueva Zelanda', 'Japón', 'China', 'Corea del Sur', 'India', 'Otros'
+  ].sort((a,b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
+
+  const provincesMap = {
+    'Argentina': [
+      'Buenos Aires', 'Ciudad Autónoma de Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'
+    ],
+    'México': [
+      'Aguascalientes','Baja California','Baja California Sur','Campeche','Chiapas','Chihuahua','Ciudad de México','Coahuila','Colima','Durango','Guanajuato','Guerrero','Hidalgo','Jalisco','México (Estado de)','Michoacán','Morelos','Nayarit','Nuevo León','Oaxaca','Puebla','Querétaro','Quintana Roo','San Luis Potosí','Sinaloa','Sonora','Tabasco','Tamaulipas','Tlaxcala','Veracruz','Yucatán','Zacatecas'
+    ],
+    'España': [
+      'Andalucía','Aragón','Asturias','Islas Baleares','Canarias','Cantabria','Castilla y León','Castilla-La Mancha','Cataluña','Comunidad Valenciana','Extremadura','Galicia','La Rioja','Madrid','Murcia','Navarra','País Vasco','Ceuta','Melilla'
+    ],
+    'Estados Unidos': [
+      'Alabama','Alaska','Arizona','Arkansas','California','Colorado','Connecticut','Delaware','Florida','Georgia','Hawái','Idaho','Illinois','Indiana','Iowa','Kansas','Kentucky','Luisiana','Maine','Maryland','Massachusetts','Michigan','Minnesota','Misisipi','Misuri','Montana','Nebraska','Nevada','New Hampshire','New Jersey','Nuevo México','Nueva York','Carolina del Norte','Dakota del Norte','Ohio','Oklahoma','Oregón','Pensilvania','Rhode Island','Carolina del Sur','Dakota del Sur','Tennesse','Texas','Utah','Vermont','Virginia','Washington','Virginia Occidental','Wisconsin','Wyoming'
+    ],
+    'Brasil': [
+      'Acre','Alagoas','Amapá','Amazonas','Bahía','Ceará','Distrito Federal','Espírito Santo','Goiás','Maranhão','Mato Grosso','Mato Grosso do Sul','Minas Gerais','Pará','Paraíba','Paraná','Pernambuco','Piauí','Río de Janeiro','Rio Grande do Norte','Rio Grande do Sul','Rondônia','Roraima','San Pablo','Santa Catarina','Sergipe','Tocantins'
+    ]
+  };
+
+  const [provinciasList, setProvincias] = useState([]);
+
+  const handleCountryChange = (e) => {
+    const pais = e.target.value;
+    // actualizar jugador.nacionalidad
+    setJugador((prev) => ({ ...prev, nacionalidad: pais, provincia: '' }));
+    // actualizar lista de provincias sugeridas
+    setProvincias(provincesMap[pais] || provincesMap[pais] === undefined ? (provincesMap[pais] || []) : []);
+  };
+
   useEffect(() => {
     fetch(`${API_BASE}/api/personal/buscar`)
       .then((res) => res.json())
@@ -86,6 +119,9 @@ const RegistrarJugador = () => {
       velocidad: j.velocidad || "",
       observaciones: j.observaciones || "",
     }));
+  // si el jugador tiene nacionalidad, cargar provincias sugeridas
+  const pais = j.nacionalidad || '';
+  setProvincias(provincesMap[pais] || []);
     setResultados([]);
     setBusqueda("");
     setMensaje("");
@@ -321,14 +357,17 @@ const RegistrarJugador = () => {
             </div>
             <div>
               <label className={labelClasses}>Nacionalidad</label>
-              <input
-                type="text"
+              <select
                 name="nacionalidad"
-                value={jugador.nacionalidad}
-                onChange={handleChange}
+                value={jugador.nacionalidad || ''}
+                onChange={handleCountryChange}
                 className={inputClasses}
-                placeholder="Nacionalidad"
-              />
+              >
+                <option value="">Seleccione país...</option>
+                {countriesList.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
             </div>
             <div>
               <label className={labelClasses}>Grupo Sanguíneo</label>
@@ -373,7 +412,16 @@ const RegistrarJugador = () => {
             </div>
             <div>
               <label className={labelClasses}>Provincia/Estado</label>
-              <input type="text" name="provincia" value={jugador.provincia} onChange={handleChange} className={inputClasses} />
+              {provinciasList && provinciasList.length > 0 ? (
+                <select name="provincia" value={jugador.provincia || ''} onChange={handleChange} className={inputClasses}>
+                  <option value="">Seleccione provincia...</option>
+                  {provinciasList.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
+              ) : (
+                <input type="text" name="provincia" value={jugador.provincia || ''} onChange={handleChange} className={inputClasses} placeholder="Provincia/Estado" />
+              )}
             </div>
             <div></div>
           </div>

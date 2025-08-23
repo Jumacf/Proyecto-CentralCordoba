@@ -46,6 +46,9 @@ const BuscarJugador = () => {
   const [statusUpdateMessage, setStatusUpdateMessage] = useState("");
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
+  // Id del jugador seleccionado (primer clic = resalta, segundo clic = abrir detalles)
+  const [highlightedPlayerId, setHighlightedPlayerId] = useState(null);
+
   // Form state for status update
   const [statusForm, setStatusForm] = useState({
     fecha_alta: "",
@@ -55,8 +58,63 @@ const BuscarJugador = () => {
 
   const [activeSection, setActiveSection] = useState("tecnicos"); // New state for active section in details view
 
+  // Modo de búsqueda: "jugador" | "aspirante" | "personal"
+  const [searchMode, setSearchMode] = useState("jugador");
+  const jugadorModeRef = useRef(null);
+  const aspiranteModeRef = useRef(null);
+  const personalModeRef = useRef(null);
+  // refs para recorrer campos con Enter
+  const nombreRef = useRef(null);
+  const fieldRefs = useRef([]); // orden: nombre, apellido, dni, direccion, posicion, categoria, estado, genero
+
+  // al montar, enfocar el input de modo (jugador) por defecto
+  useEffect(() => {
+    if (jugadorModeRef.current) {
+      try { jugadorModeRef.current.focus(); } catch (e) {}
+    }
+  }, []);
+ 
+  // función para avanzar foco al siguiente campo (o al primero si no hay foco)
+  const focusNextField = () => {
+    const active = document.activeElement;
+    const ordered = [
+      jugadorModeRef.current,
+      aspiranteModeRef.current,
+      personalModeRef.current,
+      ...(Array.isArray(fieldRefs.current) ? fieldRefs.current.filter(Boolean) : [])
+    ];
+    // buscar índice del elemento activo en la lista ordenada
+    const idx = ordered.findIndex((el) => el === active);
+    const nextIdx = (idx + 1 + ordered.length) % ordered.length;
+    const nextEl = ordered[nextIdx] || ordered[0];
+    if (nextEl && typeof nextEl.focus === "function") nextEl.focus();
+  };
+ 
+  // manejar Enter dentro del bloque de criterios: recorrer campos
+  const onCriteriosKeyDown = (e) => {
+    if (e.key === "Enter") {
+      // evitar submit involuntario y comportamiento por defecto
+      e.preventDefault();
+      // si el foco está en alguno de los radios (modo de búsqueda),
+      // bajar directamente al campo "nombre"
+      const active = document.activeElement;
+      if (
+        active === jugadorModeRef.current ||
+        active === aspiranteModeRef.current ||
+        active === personalModeRef.current
+      ) {
+        if (nombreRef.current) nombreRef.current.focus();
+        return;
+      }
+      // en cualquier otro caso, seguir con el recorrido habitual
+      focusNextField();
+    }
+  };
+
   const debounceTimeoutRef = useRef(null);
   const controllerRef = useRef(null);
+  // refs a filas para hacer scroll cuando se navega con teclado
+  const rowRefs = useRef({});
 
   const handleSearchFilterChange = (e) => {
     setSearchFilters({ ...searchFilters, [e.target.name]: e.target.value });
@@ -89,14 +147,14 @@ const BuscarJugador = () => {
       }
 
       const data = await res.json();
-      setSearchResults(Array.isArray(data) ? data : []); // 👈 GUARDAMOS RESULTADOS
+      setSearchResults(Array.isArray(data) ? data : []);
       if (!data || data.length === 0) setSearchMessage("Sin resultados");
     } catch (error) {
       if (error.name === "AbortError") return; // se canceló por cambio de filtros
       console.error("Error en fetch buscar jugadores:", error);
       setSearchMessage(`Error: ${error.message}`);
     } finally {
-      setSearchLoading(false); // 👈 CERRAMOS SPINNER SÍ O SÍ
+      setSearchLoading(false);
       controllerRef.current = null;
     }
   };
@@ -138,12 +196,12 @@ const BuscarJugador = () => {
 
     try {
       const res = await fetch(`http://localhost:3000/api/jugadores/${selectedPlayer.id_jugador}`, {
-        method: "PUT", // Assuming PUT for updating a player
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fecha_alta: statusForm.fecha_alta || null, // Send null if empty
-          fecha_baja: statusForm.fecha_baja || null, // Send null if empty
-          motivo_baja: statusForm.motivo_baja || null, // Send null if empty
+          fecha_alta: statusForm.fecha_alta || null,
+          fecha_baja: statusForm.fecha_baja || null,
+          motivo_baja: statusForm.motivo_baja || null,
         }),
       });
 
@@ -154,10 +212,9 @@ const BuscarJugador = () => {
 
       const updatedPlayer = await res.json();
       setStatusUpdateMessage("Estado del jugador actualizado correctamente.");
-      // Optionally, refresh search results to reflect changes
       performSearch();
-      setShowStatusForm(false); // Close the form after successful update
-      setSelectedPlayer(null); // Clear selected player
+      setShowStatusForm(false);
+      setSelectedPlayer(null);
     } catch (error) {
       console.error("Error al actualizar estado:", error);
       setStatusUpdateMessage(`Error: ${error.message}`);
@@ -180,7 +237,6 @@ const BuscarJugador = () => {
         throw new Error(errorData.mensaje || "Error al eliminar jugador.");
       }
       setSearchMessage("Jugador eliminado correctamente.");
-      // Refresca la lista de resultados
       performSearch();
     } catch (error) {
       setSearchMessage(`Error: ${error.message}`);
@@ -195,7 +251,6 @@ const BuscarJugador = () => {
     return <span className={statusClass}>{statusText}</span>;
   };
 
-
   const inputClasses = "mt-1 p-3 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm";
   const labelClasses = "block text-sm font-medium text-gray-700";
 
@@ -207,13 +262,102 @@ const BuscarJugador = () => {
       : "bg-gray-50 border-gray-300 focus:ring-blue-500 focus:border-blue-500";
 
   // Ordenar resultados por edad descendente
-  const searchResultsOrdenados = [...searchResults].sort((a, b) => {
+  // Estado para ordenamiento por columnas
+  const [sortBy, setSortBy] = useState(null); // 'nombre' | 'apellido' | null
+  const [sortDir, setSortDir] = useState('asc'); // 'asc' | 'desc'
+
+  const toggleSort = (field) => {
+    if (sortBy === field) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortDir('asc');
+    }
+  };
+
+  // Resultados mostrados: por defecto ordenados por edad descendente,
+  // si se selecciona columna, ordenar alfabéticamente por esa columna.
+  const displayedResults = [...searchResults].sort((a, b) => {
+    if (sortBy === 'nombre' || sortBy === 'apellido') {
+      const va = (a[sortBy] || '').toString();
+      const vb = (b[sortBy] || '').toString();
+      const cmp = va.localeCompare(vb, 'es', { sensitivity: 'base' });
+      return sortDir === 'asc' ? cmp : -cmp;
+    }
+    // default: ordenar por edad descendente
     const edadA = calcularEdad(a.fecha_nacimiento);
     const edadB = calcularEdad(b.fecha_nacimiento);
-    if (edadA === "N/A") return 1;
-    if (edadB === "N/A") return -1;
+    if (edadA === 'N/A') return 1;
+    if (edadB === 'N/A') return -1;
     return edadB - edadA;
   });
+
+  // mueve el highlight relativo (delta = +1 ó -1)
+  const moveHighlight = (delta) => {
+    if (!displayedResults || displayedResults.length === 0) return;
+    const idx = displayedResults.findIndex(j => j.id_jugador === highlightedPlayerId);
+    let nextIdx;
+    if (idx === -1) {
+      nextIdx = delta > 0 ? 0 : displayedResults.length - 1;
+    } else {
+      nextIdx = (idx + delta + displayedResults.length) % displayedResults.length;
+    }
+    setHighlightedPlayerId(displayedResults[nextIdx].id_jugador);
+  };
+
+  // normaliza texto quitando acentos para comparar
+  const normalize = (s = "") => s.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+  // salta al primer nombre que empiece por la letra presionada
+  const jumpToLetter = (key) => {
+    if (!key || !displayedResults || displayedResults.length === 0) return;
+    const letra = normalize(key).slice(0, 1);
+    if (!letra.match(/[a-z0-9]/i)) return;
+    const idx = displayedResults.findIndex(j => normalize(j.nombre || "").startsWith(letra));
+    if (idx !== -1) {
+      setHighlightedPlayerId(displayedResults[idx].id_jugador);
+    }
+  };
+
+  // escuchar teclas para navegación y salto por letra
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      // evitar interferir cuando un input está enfocado
+      const active = document.activeElement;
+      if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)) return;
+
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        moveHighlight(1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        moveHighlight(-1);
+      } else if (e.key === "Enter") {
+        if (highlightedPlayerId) {
+          const p = displayedResults.find(j => j.id_jugador === highlightedPlayerId);
+          if (p) {
+            setSelectedPlayer(p);
+            setActiveSection("tecnicos");
+            setHighlightedPlayerId(null);
+          }
+        }
+      } else if (e.key.length === 1) {
+        // letra o número: salto al primer nombre que empiece por esa letra
+        jumpToLetter(e.key);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [displayedResults, highlightedPlayerId]);
+
+  // scrollear fila highlight al view cuando cambia
+  useEffect(() => {
+    if (!highlightedPlayerId) return;
+    const el = rowRefs.current[highlightedPlayerId];
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [highlightedPlayerId]);
 
   return (
     <Layout>
@@ -221,11 +365,51 @@ const BuscarJugador = () => {
 
       <div className="p-6 bg-white shadow-lg rounded-lg mb-8">
         <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Criterios de Búsqueda</h2>
+
+        {/* Modo de búsqueda: jugador / aspirante / personal */}
+        <div className="flex items-center gap-4 mb-4" onKeyDown={onCriteriosKeyDown}>
+          <label className="inline-flex items-center gap-2 text-sm">
+            <input
+              ref={jugadorModeRef}
+              type="radio"
+              name="searchMode"
+              value="jugador"
+              checked={searchMode === "jugador"}
+              onChange={() => setSearchMode("jugador")}
+              className="h-4 w-4"
+            />
+            <span className="select-none">Jugador</span>
+          </label>
+          <label className="inline-flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="searchMode"
+              value="aspirante"
+              checked={searchMode === "aspirante"}
+              onChange={() => setSearchMode("aspirante")}
+              className="h-4 w-4"
+            />
+            <span className="select-none">Aspirante</span>
+          </label>
+          <label className="inline-flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="searchMode"
+              value="personal"
+              checked={searchMode === "personal"}
+              onChange={() => setSearchMode("personal")}
+              className="h-4 w-4"
+            />
+            <span className="select-none">Personal</span>
+          </label>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-4">
           {/* Search Fields */}
           <div>
             <label htmlFor="nombre" className={labelClasses}>Nombre</label>
             <input
+              ref={(el) => { nombreRef.current = el; fieldRefs.current[0] = el; }}
               type="text"
               name="nombre"
               id="nombre"
@@ -239,6 +423,7 @@ const BuscarJugador = () => {
           <div>
             <label htmlFor="apellido" className={labelClasses}>Apellido</label>
             <input
+              ref={(el) => { fieldRefs.current[1] = el; }}
               type="text"
               name="apellido"
               id="apellido"
@@ -252,6 +437,7 @@ const BuscarJugador = () => {
           <div>
             <label htmlFor="dni" className={labelClasses}>DNI</label>
             <input
+              ref={(el) => { fieldRefs.current[2] = el; }}
               type="text"
               name="dni"
               id="dni"
@@ -265,6 +451,7 @@ const BuscarJugador = () => {
           <div>
             <label htmlFor="direccion" className={labelClasses}>Ubicación (Dirección)</label>
             <input
+              ref={(el) => { fieldRefs.current[3] = el; }}
               type="text"
               name="direccion"
               id="direccion"
@@ -278,6 +465,7 @@ const BuscarJugador = () => {
           <div>
             <label htmlFor="posicion" className={labelClasses}>Puesto (Posición)</label>
             <select
+              ref={(el) => { fieldRefs.current[4] = el; }}
               name="posicion"
               id="posicion"
               value={searchFilters.posicion}
@@ -306,6 +494,7 @@ const BuscarJugador = () => {
           <div>
             <label htmlFor="categoria" className={labelClasses}>Categoría</label>
             <select
+              ref={(el) => { fieldRefs.current[5] = el; }}
               name="categoria"
               id="categoria"
               value={searchFilters.categoria}
@@ -334,6 +523,7 @@ const BuscarJugador = () => {
           <div>
             <label htmlFor="estado" className={labelClasses}>Estado</label>
             <select
+              ref={(el) => { fieldRefs.current[6] = el; }}
               name="estado"
               id="estado"
               value={searchFilters.estado}
@@ -348,6 +538,7 @@ const BuscarJugador = () => {
           <div>
             <label htmlFor="genero" className={labelClasses}>Género</label>
             <select
+              ref={(el) => { fieldRefs.current[7] = el; }}
               name="genero"
               id="genero"
               value={searchFilters.genero || ""}
@@ -425,7 +616,13 @@ const BuscarJugador = () => {
               <div className="flex justify-end gap-4 mt-6">
                 <button
                   type="button"
-                  onClick={() => setShowStatusForm(false)}
+                  onClick={() => {
+                    // Cerrar el formulario y limpiar el jugador seleccionado y el estado del formulario
+                    setShowStatusForm(false);
+                    setSelectedPlayer(null);
+                    setStatusForm({ fecha_alta: "", fecha_baja: "", motivo_baja: "" });
+                    setStatusUpdateMessage("");
+                  }}
                   className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out"
                 >
                   Cancelar
@@ -452,60 +649,93 @@ const BuscarJugador = () => {
       {searchResults.length > 0 && (
         <div className="mt-6 overflow-x-auto shadow-lg rounded-lg">
           <h3 className="text-lg font-medium text-gray-800 mb-2">Resultados Encontrados:</h3>
-          <table className="min-w-full divide-y divide-gray-200">
+
+          {/* quitar líneas verticales: no usamos divide-y ni bordes en celdas */}
+          <table className="min-w-full">
             <thead className="bg-blue-600">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tl-lg">DNI</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Nombre</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Apellido</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">
+                  <button onClick={() => toggleSort('nombre')} className="flex items-center gap-2">
+                    Nombre
+                    {sortBy === 'nombre' ? (
+                      sortDir === 'asc' ? <span aria-hidden>▲</span> : <span aria-hidden>▼</span>
+                    ) : <span aria-hidden className="opacity-60">↕</span>}
+                  </button>
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">
+                  <button onClick={() => toggleSort('apellido')} className="flex items-center gap-2">
+                    Apellido
+                    {sortBy === 'apellido' ? (
+                      sortDir === 'asc' ? <span aria-hidden>▲</span> : <span aria-hidden>▼</span>
+                    ) : <span aria-hidden className="opacity-60">↕</span>}
+                  </button>
+                </th>
+
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Categoría</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Posición</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Dirección</th>
+
                 <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Edad</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tr-lg">Acciones</th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {searchResultsOrdenados.map((jugador) => (
-                <tr key={jugador.id_jugador} className="hover:bg-gray-50 transition duration-150 ease-in-out">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.dni}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.nombre}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{jugador.apellido}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{calcularEdad(jugador.fecha_nacimiento)}</td>
 
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium flex gap-2">
+            {/* filas sin bordes verticales; solo separador horizontal (border-b) opcional */}
+            <tbody className="bg-white">
+              {displayedResults.map((jugador) => (
+                <tr
+                  key={jugador.id_jugador}
+                  onClick={() => {
+                    if (highlightedPlayerId === jugador.id_jugador) {
+                      // segundo clic: abrir detalles
+                      setSelectedPlayer(jugador);
+                      setActiveSection("tecnicos");
+                      setHighlightedPlayerId(null);
+                    } else {
+                      // primer clic: resaltar fila
+                      setHighlightedPlayerId(jugador.id_jugador);
+                    }
+                  }}
+                  ref={(el) => { rowRefs.current[jugador.id_jugador] = el; }}
+                  className={`transition duration-150 ease-in-out cursor-pointer ${highlightedPlayerId === jugador.id_jugador ? 'bg-gray-200' : 'hover:bg-gray-50'}`}
+                >
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.dni}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.nombre}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.apellido}</td>
+
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.categoria || "—"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.posicion || "—"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.direccion || "—"}</td>
+
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{calcularEdad(jugador.fecha_nacimiento)}</td>
+
+                  <td className="px-3 py-2 whitespace-nowrap text-sm font-medium flex gap-2">
                     <button
-                      onClick={() => handleSelectPlayerForStatus(jugador)}
+                      onClick={(e) => { e.stopPropagation(); handleSelectPlayerForStatus(jugador); }}
                       className="px-3 py-1 bg-blue-100 text-blue-700 border border-blue-300 rounded hover:bg-blue-600 hover:text-white transition flex items-center"
                       title="Gestionar Estado"
                       aria-label={`Gestionar estado de ${jugador.nombre} ${jugador.apellido}`}
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.707a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                      </svg>
+                      {/* ...icono... */}
                     </button>
 
                     <button
-                      onClick={() => handleDeletePlayer(jugador)}
+                      onClick={(e) => { e.stopPropagation(); handleDeletePlayer(jugador); }}
                       className="px-3 py-1 bg-red-100 text-red-700 border border-red-300 rounded hover:bg-red-600 hover:text-white transition flex items-center"
                       title="Eliminar"
                       aria-label={`Eliminar a ${jugador.nombre} ${jugador.apellido}`}
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                        <path d="M6 2a1 1 0 00-1 1v1H3a1 1 0 100 2h14a1 1 0 100-2h-2V3a1 1 0 00-1-1H6zM7 7a1 1 0 011 1v6a1 1 0 11-2 0V8a1 1 0 011-1zm5 0a1 1 0 011 1v6a1 1 0 11-2 0V8a1 1 0 011-1z" />
-                      </svg>
+                      {/* ...icono... */}
                     </button>
 
                     <button
-                      onClick={() => {
-                        setSelectedPlayer(jugador);
-                        setActiveSection("tecnicos");
-                      }}
+                      onClick={(e) => { e.stopPropagation(); setSelectedPlayer(jugador); setActiveSection("tecnicos"); setHighlightedPlayerId(null); }}
                       className="px-3 py-1 bg-green-100 text-green-700 border border-green-300 rounded hover:bg-green-600 hover:text-white transition flex items-center"
                       title="Ver Detalles"
                       aria-label={`Ver detalles de ${jugador.nombre} ${jugador.apellido}`}
                     >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                        <path d="M10 3C6.1 3 2.73 5.11 1 8c1.73 2.89 5.1 5 9 5s7.27-2.11 9-5c-1.73-2.89-5.1-5-9-5zm0 8a3 3 0 110-6 3 3 0 010 6z" />
-                        <path d="M10 7a1 1 0 100 2 1 1 0 000-2z" />
-                      </svg>
+                      {/* ...icono... */}
                     </button>
                   </td>
                 </tr>
