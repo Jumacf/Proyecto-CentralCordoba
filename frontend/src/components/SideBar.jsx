@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { NavLink } from "react-router-dom";
 import masIcon from "../assets/icons/plus-solid.svg";
 import houseIcon from "../assets/icons/house-solid.svg";
@@ -26,7 +26,28 @@ const items = [
 ];
 
 const SideBar = () => {
-  const [collapsed, setCollapsed] = useState(true);
+  // Inicializar desde localStorage para persistir la preferencia del usuario
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      const raw = localStorage.getItem("sidebarCollapsed");
+      return raw === null ? true : raw === "true";
+    } catch {
+      return true;
+    }
+  });
+
+  // Sincronizar si se cambia en otra pestaña
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === "sidebarCollapsed") {
+        try {
+          setCollapsed(e.newValue === "true");
+        } catch {}
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const navClass = ({ isActive }) =>
     `relative group flex items-center gap-3 px-3 py-2 rounded-lg transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-red-800 focus:ring-offset-2
@@ -45,8 +66,16 @@ const SideBar = () => {
           type="button"
           aria-label={collapsed ? "Expandir menú" : "Colapsar menú"}
           aria-expanded={!collapsed}
-          onClick={() => setCollapsed((v) => !v)}
-          className="ml-auto inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-red-800"
+          onClick={() =>
+            setCollapsed((prev) => {
+              const nv = !prev;
+              try {
+                localStorage.setItem("sidebarCollapsed", String(nv));
+              } catch {}
+              return nv;
+            })
+          }
+          className="ml-auto inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-800"
           title={collapsed ? "Expandir" : "Colapsar"}
         >
           {/* Ícono chevron simple (inline SVG) */}
@@ -161,3 +190,10 @@ const SideBar = () => {
 };
 
 export default SideBar;
+
+/*
+const location = useLocation();
+useEffect(() => {
+  setSidebarOpen(false); // <-- comentar/eliminar
+}, [location.pathname]);
+*/

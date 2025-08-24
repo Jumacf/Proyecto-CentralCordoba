@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import Layout from "../components/Layout";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import JugadorDetalle from "./JugadorDetalle";
 
 function calcularEdad(fechaNacimiento) {
@@ -15,15 +15,8 @@ function calcularEdad(fechaNacimiento) {
   return edad;
 }
 
-const BuscarJugador = () => {
+const BuscarJugador = ({ asSection = false }) => {
   const location = useLocation();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!location.state?.fromPanel) {
-      navigate("/", { replace: true });
-    }
-  }, [location, navigate]);
 
   // State for search filters
   const [searchFilters, setSearchFilters] = useState({
@@ -34,7 +27,7 @@ const BuscarJugador = () => {
     categoria: "",
     posicion: "",
     estado: "",
-    genero: "", // <-- nuevo filtro
+    genero: "",
   });
   const [searchResults, setSearchResults] = useState([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -382,8 +375,21 @@ const BuscarJugador = () => {
     }
   }, [highlightedPlayerId]);
 
-  return (
-    <Layout>
+  // sincroniza el parámetro q de la URL con el campo nombre de searchFilters
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("q") || "";
+    setSearchFilters((prev) => {
+      if ((prev.nombre || "") === q) return prev;
+      return { ...prev, nombre: q };
+    });
+    // Si querés forzar búsqueda inmediata al cambiar la URL (sin debounce),
+    // descomenta la siguiente línea con precaución:
+    // performSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
+
+  const formContent = (
+    <>
       <h1 className="text-3xl font-extrabold text-gray-900 mb-6 text-center">Buscador de Jugadores</h1>
 
       <div className="p-6 bg-white shadow-lg rounded-lg mb-8">
@@ -792,9 +798,14 @@ const BuscarJugador = () => {
           </div>
         </div>
       )}
-    </Layout>
+    </>
   );
+
+  return asSection ? formContent : <Layout>{formContent}</Layout>;
 };
 
+// export nombrado para usar en el switcher sin Layout
 export const BuscarJugadorSection = (props) => <BuscarJugador asSection={true} {...props} />;
+
+// export default para acceso directo de página completa
 export default BuscarJugador;

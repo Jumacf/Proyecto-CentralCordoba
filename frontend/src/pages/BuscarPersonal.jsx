@@ -8,35 +8,50 @@ const BuscarPersonal = ({ asSection = false }) => {
   const [filtros, setFiltros] = useState({ nombre: "", apellido: "", dni: "", tipo_personal: "" });
   const [resultados, setResultados] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [mensaje, setMensaje] = useState("");
   const debounceRef = useRef(null);
   const controllerRef = useRef(null);
 
-  const handleChange = (e) => setFiltros({ ...filtros, [e.target.name]: e.target.value });
+  const handleChange = (e) => {
+    setFiltros((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    setMensaje("");
+  };
 
   const performSearch = async () => {
     console.log("[BuscarPersonal] performSearch -> filtros:", filtros);
+    setMensaje("");
+    setResultados([]);
+    setLoading(true);
+
+    const params = new URLSearchParams();
+    Object.entries(filtros).forEach(([k, v]) => {
+      if (v && String(v).trim() !== "") params.append(k, String(v).trim());
+    });
+
     if (controllerRef.current) controllerRef.current.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
-    setLoading(true);
-    setResultados([]);
+
     try {
-      const params = new URLSearchParams();
-      Object.entries(filtros).forEach(([k, v]) => { if (v) params.append(k, v); });
-      const url = `http://localhost:3000/api/personal?${params.toString()}`;
+      const query = params.toString();
+      const url = `http://localhost:3000/api/personal/buscar${query ? `?${query}` : ""}`;
       console.log("[BuscarPersonal] fetch URL:", url);
       const res = await fetch(url, { signal: controller.signal });
       console.log("[BuscarPersonal] fetch status:", res.status);
-      if (!res.ok) throw new Error(`Status ${res.status}`);
+      if (!res.ok) {
+        const txt = await res.text().catch(() => "");
+        throw new Error(`Status ${res.status} ${txt}`);
+      }
       const data = await res.json();
       console.log("[BuscarPersonal] data:", data);
       setResultados(Array.isArray(data) ? data : []);
+      if (!data || data.length === 0) setMensaje("Sin resultados");
     } catch (err) {
       if (err.name === "AbortError") {
         console.log("[BuscarPersonal] fetch aborted");
       } else {
         console.error("[BuscarPersonal] error:", err);
-        setMensaje?.(`Error: ${err.message}`);
+        setMensaje(`Error: ${err.message}`);
       }
     } finally {
       controllerRef.current = null;
@@ -45,6 +60,7 @@ const BuscarPersonal = ({ asSection = false }) => {
   };
 
   useEffect(() => {
+    // ejecutar búsqueda siempre — si filtros vacíos traerá toda la lista
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => performSearch(), 400);
     return () => {
@@ -77,6 +93,7 @@ const BuscarPersonal = ({ asSection = false }) => {
       </div>
 
       {loading && <div className="mb-3 text-sm text-gray-600">Buscando...</div>}
+      {mensaje && <div className="mb-3 text-sm text-red-600">{mensaje}</div>}
 
       {resultados.length > 0 && (
         <div className="overflow-x-auto">

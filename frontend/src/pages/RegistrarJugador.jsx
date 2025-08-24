@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Layout from "../components/Layout";
 
 const API_BASE = "http://localhost:3000";
@@ -6,6 +6,136 @@ const API_BASE = "http://localhost:3000";
 const inputClasses =
   "mt-1 p-2 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm";
 const labelClasses = "block text-sm font-medium text-gray-700";
+
+const PROVINCES_BY_COUNTRY = {
+  Argentina: [
+    "Buenos Aires",
+    "Catamarca",
+    "Chaco",
+    "Chubut",
+    "Córdoba",
+    "Corrientes",
+    "Entre Ríos",
+    "Formosa",
+    "Jujuy",
+    "La Pampa",
+    "La Rioja",
+    "Mendoza",
+    "Misiones",
+    "Neuquén",
+    "Río Negro",
+    "Salta",
+    "San Juan",
+    "San Luis",
+    "Santa Cruz",
+    "Santa Fe",
+    "Santiago del Estero",
+    "Tierra del Fuego",
+    "Tucumán",
+  ],
+  España: [
+    "Andalucía",
+    "Aragón",
+    "Asturias",
+    "Islas Baleares",
+    "Canarias",
+    "Cantabria",
+    "Castilla-La Mancha",
+    "Castilla y León",
+    "Cataluña",
+    "Comunidad Valenciana",
+    "Extremadura",
+    "Galicia",
+    "La Rioja",
+    "Madrid",
+    "Murcia",
+    "Navarra",
+    "País Vasco",
+    "Ceuta",
+    "Melilla",
+  ],
+  Brasil: [
+    "Acre",
+    "Alagoas",
+    "Amapá",
+    "Amazonas",
+    "Bahia",
+    "Ceará",
+    "Distrito Federal",
+    "Espírito Santo",
+    "Goiás",
+    "Maranhão",
+    "Mato Grosso",
+    "Mato Grosso do Sul",
+    "Minas Gerais",
+    "Pará",
+    "Paraíba",
+    "Paraná",
+    "Pernambuco",
+    "Piauí",
+    "Rio de Janeiro",
+    "Rio Grande do Norte",
+    "Rio Grande do Sul",
+    "Rondônia",
+    "Roraima",
+    "Santa Catarina",
+    "São Paulo",
+    "Sergipe",
+    "Tocantins",
+  ],
+  "United States": [
+    "Alabama",
+    "Alaska",
+    "Arizona",
+    "Arkansas",
+    "California",
+    "Colorado",
+    "Connecticut",
+    "Delaware",
+    "Florida",
+    "Georgia",
+    "Hawaii",
+    "Idaho",
+    "Illinois",
+    "Indiana",
+    "Iowa",
+    "Kansas",
+    "Kentucky",
+    "Louisiana",
+    "Maine",
+    "Maryland",
+    "Massachusetts",
+    "Michigan",
+    "Minnesota",
+    "Mississippi",
+    "Missouri",
+    "Montana",
+    "Nebraska",
+    "Nevada",
+    "New Hampshire",
+    "New Jersey",
+    "New Mexico",
+    "New York",
+    "North Carolina",
+    "North Dakota",
+    "Ohio",
+    "Oklahoma",
+    "Oregon",
+    "Pennsylvania",
+    "Rhode Island",
+    "South Carolina",
+    "South Dakota",
+    "Tennessee",
+    "Texas",
+    "Utah",
+    "Vermont",
+    "Virginia",
+    "Washington",
+    "West Virginia",
+    "Wisconsin",
+    "Wyoming",
+  ],
+};
 
 const RegistrarJugador = ({ asSection = false }) => {
   const [jugador, setJugador] = useState({
@@ -15,6 +145,7 @@ const RegistrarJugador = ({ asSection = false }) => {
     direccion: "",
     ciudad: "",
     provincia: "",
+    pais: "", // nuevo campo país
     nacionalidad: "",
     genero: "",
     posicion: "",
@@ -44,6 +175,15 @@ const RegistrarJugador = ({ asSection = false }) => {
   const [loading, setLoading] = useState(false);
   const [busqueda, setBusqueda] = useState("");
 
+  // --- estados para autocompletado de país/provincia
+  const [countries, setCountries] = useState([]);
+  const [countryQuery, setCountryQuery] = useState("");
+  const [showCountryList, setShowCountryList] = useState(false);
+  const [provinceQuery, setProvinceQuery] = useState("");
+  const [filteredProvinces, setFilteredProvinces] = useState([]);
+  const countryRef = useRef(null);
+  const provinceRef = useRef(null);
+
   useEffect(() => {
     fetch(`${API_BASE}/api/personal/buscar`)
       .then((res) => res.json())
@@ -51,7 +191,94 @@ const RegistrarJugador = ({ asSection = false }) => {
       .catch(() => setPersonalList([]));
   }, []);
 
+  // cargar lista de países (restcountries)
+  useEffect(() => {
+    let abort = false;
+    fetch("https://restcountries.com/v3.1/all")
+      .then((r) => r.json())
+      .then((data) => {
+        if (abort) return;
+        const list = (Array.isArray(data) ? data : [])
+          .map((c) => ({
+            name: c.name?.common || c.name?.official || "",
+            cca2: c.cca2 || "",
+          }))
+          .filter((c) => c.name)
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setCountries(list);
+      })
+      .catch(() => {
+        // en caso de fallo, al menos ofrecer algunos países comunes
+        setCountries(
+          ["Argentina", "España", "Brasil", "United States", "Uruguay", "Paraguay", "Chile"].map((n) => ({ name: n }))
+        );
+      });
+    return () => {
+      abort = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    // cada vez que cambia el país seleccionado filtramos provincias conocidas
+    const c = jugador.pais || "";
+    if (!c) {
+      setFilteredProvinces([]);
+      return;
+    }
+    const keyExact = Object.keys(PROVINCES_BY_COUNTRY).find((k) => k.toLowerCase() === c.toLowerCase());
+    if (keyExact) {
+      setFilteredProvinces(PROVINCES_BY_COUNTRY[keyExact]);
+    } else {
+      // si no está en el mapeo, vaciamos; la provincia se podrá escribir libremente
+      setFilteredProvinces([]);
+    }
+    setProvinceQuery(""); // limpiar query al cambiar país
+  }, [jugador.pais]);
+
+  // cerrar listas al click fuera
+  useEffect(() => {
+    function onDocClick(e) {
+      if (!countryRef.current?.contains(e.target)) setShowCountryList(false);
+      // no cerramos provinces aquí para permitir selección, se cierra con blur/selección
+    }
+    document.addEventListener("click", onDocClick);
+    return () => document.removeEventListener("click", onDocClick);
+  }, []);
+
   const handleChange = (e) => setJugador({ ...jugador, [e.target.name]: e.target.value });
+
+  const handleCountryInput = (e) => {
+    const v = e.target.value;
+    setCountryQuery(v);
+    setShowCountryList(true);
+    // no escribir directamente en jugador.pais hasta selección
+  };
+
+  const selectCountry = (countryName) => {
+    setJugador((prev) => ({ ...prev, pais: countryName, provincia: "" }));
+    setCountryQuery(countryName);
+    setShowCountryList(false);
+    setFilteredProvinces(
+      PROVINCES_BY_COUNTRY[
+        Object.keys(PROVINCES_BY_COUNTRY).find((k) => k.toLowerCase() === countryName.toLowerCase())
+      ] || []
+    );
+  };
+
+  const handleProvinceInput = (e) => {
+    const v = e.target.value;
+    setProvinceQuery(v);
+    setJugador((prev) => ({ ...prev, provincia: v }));
+    // filtrado local
+    const list = filteredProvinces.filter((p) => p.toLowerCase().includes(String(v || "").toLowerCase()));
+    setFilteredProvinces(list.length ? list : filteredProvinces);
+  };
+
+  const selectProvince = (p) => {
+    setJugador((prev) => ({ ...prev, provincia: p }));
+    setProvinceQuery(p);
+    // mantener filteredProvinces (se cerrará al blur)
+  };
 
   const toNullableNumber = (v) => (v === "" || v === null || typeof v === "undefined" ? null : Number(v));
 
@@ -150,6 +377,7 @@ const RegistrarJugador = ({ asSection = false }) => {
           direccion: "",
           ciudad: "",
           provincia: "",
+          pais: "",
           nacionalidad: "",
           genero: "",
           posicion: "",
@@ -264,10 +492,174 @@ const RegistrarJugador = ({ asSection = false }) => {
             <label className={labelClasses}>Ciudad</label>
             <input type="text" name="ciudad" value={jugador.ciudad} onChange={handleChange} className={inputClasses} />
           </div>
-          <div>
-            <label className={labelClasses}>Provincia</label>
-            <input type="text" name="provincia" value={jugador.provincia} onChange={handleChange} className={inputClasses} />
+
+          {/* PAÍS y PROVINCIA con sugerencias dependientes */}
+          <div ref={countryRef} className="relative">
+            <label className={labelClasses}>País</label>
+            <input
+              type="text"
+              name="paisInput"
+              value={countryQuery || jugador.pais}
+              onChange={handleCountryInput}
+              onFocus={() => setShowCountryList(true)}
+              className={inputClasses}
+              placeholder="Escribí para buscar país..."
+              autoComplete="off"
+            />
+            {showCountryList && countryQuery !== null && (
+              <ul className="absolute z-50 w-full max-h-44 overflow-auto bg-white border border-gray-200 rounded mt-1 shadow">
+                {countries
+                  .filter((c) => c.name.toLowerCase().includes((countryQuery || "").toLowerCase()))
+                  .slice(0, 20)
+                  .map((c) => (
+                    <li
+                      key={c.name + (c.cca2 || "")}
+                      className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+                      onMouseDown={(ev) => { ev.preventDefault(); selectCountry(c.name); }}
+                    >
+                      {c.name}
+                    </li>
+                  ))}
+                {countries.filter((c) => c.name.toLowerCase().includes((countryQuery || "").toLowerCase())).length === 0 && (
+                  <li className="px-3 py-2 text-sm text-gray-500">Sin coincidencias</li>
+                )}
+              </ul>
+            )}
           </div>
+
+          <div className="relative" ref={provinceRef}>
+            <label className={labelClasses}>Provincia</label>
+            <input
+              type="text"
+              name="provincia"
+              value={jugador.provincia}
+              onChange={handleProvinceInput}
+              className={inputClasses}
+              placeholder={filteredProvinces.length ? "Seleccioná o escribí provincia..." : "Provincia (escribí libremente)"}
+              autoComplete="off"
+            />
+            {filteredProvinces.length > 0 && provinceQuery !== null && (
+              <ul className="absolute z-40 w-full max-h-44 overflow-auto bg-white border border-gray-200 rounded mt-1 shadow">
+                {filteredProvinces
+                  .filter((p) => p.toLowerCase().includes((provinceQuery || jugador.provincia || "").toLowerCase()))
+                  .slice(0, 20)
+                  .map((p) => (
+                    <li
+                      key={p}
+                      className="px-3 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+                      onMouseDown={(ev) => { ev.preventDefault(); selectProvince(p); }}
+                    >
+                      {p}
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* NUEVOS CAMPOS: Obra social, Nº afiliado, Grupo sanguíneo, Tutor y teléfonos */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+          <div>
+            <label className={labelClasses}>Obra Social</label>
+            <input
+              type="text"
+              name="obra_social"
+              value={jugador.obra_social}
+              onChange={handleChange}
+              className={inputClasses}
+              placeholder="Obra social"
+            />
+          </div>
+
+          <div>
+            <label className={labelClasses}>Nº Afiliado</label>
+            <input
+              type="text"
+              name="nro_afiliado"
+              value={jugador.nro_afiliado}
+              onChange={handleChange}
+              className={inputClasses}
+              placeholder="Número de afiliado"
+            />
+          </div>
+
+          <div>
+            <label className={labelClasses}>Grupo Sanguíneo</label>
+            <input
+              type="text"
+              name="grupo_sanguineo"
+              value={jugador.grupo_sanguineo}
+              onChange={handleChange}
+              className={inputClasses}
+              placeholder="Ej: A+, O-"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+          <div>
+            <label className={labelClasses}>Tutor 1</label>
+            <input
+              type="text"
+              name="tutor_uno"
+              value={jugador.tutor_uno}
+              onChange={handleChange}
+              className={inputClasses}
+              placeholder="Nombre del tutor 1"
+            />
+          </div>
+
+          <div>
+            <label className={labelClasses}>Tel Tutor 1</label>
+            <input
+              type="tel"
+              name="tel_tutor_uno"
+              value={jugador.tel_tutor_uno}
+              onChange={handleChange}
+              className={inputClasses}
+              placeholder="Teléfono tutor 1"
+            />
+          </div>
+
+          <div>
+            <label className={labelClasses}>Tutor 2</label>
+            <input
+              type="text"
+              name="tutor_dos"
+              value={jugador.tutor_dos}
+              onChange={handleChange}
+              className={inputClasses}
+              placeholder="Nombre del tutor 2"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+          <div>
+            <label className={labelClasses}>Tel Tutor 2</label>
+            <input
+              type="tel"
+              name="tel_tutor_dos"
+              value={jugador.tel_tutor_dos}
+              onChange={handleChange}
+              className={inputClasses}
+              placeholder="Teléfono tutor 2"
+            />
+          </div>
+
+          <div>
+            <label className={labelClasses}>Contacto</label>
+            <input
+              type="text"
+              name="contacto"
+              value={jugador.contacto}
+              onChange={handleChange}
+              className={inputClasses}
+              placeholder="Teléfono/contacto principal"
+            />
+          </div>
+
+          <div /> {/* espacio para mantener la rejilla */}
         </div>
 
         {/* datos técnicos y físicos (mantén lo que ya tenías) */}

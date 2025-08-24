@@ -11,8 +11,6 @@ const RegistrarPersonal = ({ asSection = false }) => {
         apellido: "",
         tipo_personal: "",
         activo_fecha: "",
-        inactivo_fecha: "",
-        motivo_baja: "",
     });
     const [mensaje, setMensaje] = useState("");
 
@@ -32,7 +30,7 @@ const RegistrarPersonal = ({ asSection = false }) => {
                 body: JSON.stringify(personal),
             });
             if (!res.ok) {
-                const errorData = await res.json();
+                const errorData = await res.json().catch(() => ({}));
                 throw new Error(errorData.error || "Error al registrar personal");
             }
             setMensaje("¡Personal registrado correctamente!");
@@ -41,8 +39,6 @@ const RegistrarPersonal = ({ asSection = false }) => {
                 apellido: "",
                 tipo_personal: "",
                 activo_fecha: "",
-                inactivo_fecha: "",
-                motivo_baja: "",
             });
         } catch (error) {
             setMensaje(`Error: ${error.message}`);
@@ -95,16 +91,6 @@ const RegistrarPersonal = ({ asSection = false }) => {
                         type="date"
                         name="activo_fecha"
                         value={personal.activo_fecha}
-                        onChange={handleChange}
-                        className={clasesInput}
-                    />
-                </div>
-                <div>
-                    <label className={clasesLabel}>Fecha de Baja</label>
-                    <input
-                        type="date"
-                        name="inactivo_fecha"
-                        value={personal.inactivo_fecha}
                         onChange={handleChange}
                         className={clasesInput}
                     />
