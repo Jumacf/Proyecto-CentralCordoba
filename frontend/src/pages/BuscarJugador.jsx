@@ -3,6 +3,19 @@ import Layout from "../components/Layout";
 import { useLocation } from "react-router-dom";
 import JugadorDetalle from "./JugadorDetalle";
 
+// API base: usa vacío (origen relativo). Cambiá a "http://localhost:3000" si necesitás forzar backend local.
+const API_BASE = "";
+
+// helper: devuelve la primera clave con valor no vacío
+function getVal(obj, keys = []) {
+  if (!obj) return "—";
+  for (const k of keys) {
+    const v = obj[k];
+    if (v !== undefined && v !== null && String(v).trim() !== "") return v;
+  }
+  return "—";
+}
+
 function calcularEdad(fechaNacimiento) {
   if (!fechaNacimiento) return "N/A";
   const hoy = new Date();
@@ -130,9 +143,10 @@ const BuscarJugador = ({ asSection = false }) => {
         if (v) params.append(key, v);
       });
 
-      const url = `http://localhost:3000/api/jugadores?${params.toString()}`;
+      const url = `${API_BASE}/api/jugadores?${params.toString()}`;
       console.log("URL de búsqueda:", url);
 
+      // si tu backend requiere credenciales / cookies, añade credentials: 'include'
       const res = await fetch(url, { signal: controller.signal });
       if (!res.ok) {
         const t = await res.text().catch(() => "");
@@ -143,9 +157,15 @@ const BuscarJugador = ({ asSection = false }) => {
       setSearchResults(Array.isArray(data) ? data : []);
       if (!data || data.length === 0) setSearchMessage("Sin resultados");
     } catch (error) {
-      if (error.name === "AbortError") return; // se canceló por cambio de filtros
+      if (error && error.name === "AbortError") return; // se canceló por cambio de filtros
       console.error("Error en fetch buscar jugadores:", error);
-      setSearchMessage(`Error: ${error.message}`);
+      // distinguir errores de red/CORS (TypeError en fetch) y otros
+      if (error instanceof TypeError) {
+        const online = typeof navigator !== "undefined" ? navigator.onLine : true;
+        setSearchMessage(`Error de red/CORS${online ? "" : " (offline)"}: ${error.message}`);
+      } else {
+        setSearchMessage(`Error: ${error.message || String(error)}`);
+      }
     } finally {
       setSearchLoading(false);
       controllerRef.current = null;
@@ -737,13 +757,13 @@ const BuscarJugador = ({ asSection = false }) => {
                    ref={(el) => { rowRefs.current[jugador.id_jugador] = el; }}
                    className={`transition duration-150 ease-in-out cursor-pointer ${highlightedPlayerId === jugador.id_jugador ? 'bg-gray-200' : 'hover:bg-gray-50'}`}
                 >
-                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.dni}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.nombre}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.apellido}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['dni','documento','doc'])}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['nombre','first_name','nombre_persona'])}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['apellido','last_name','apellido_persona'])}</td>
 
-                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.categoria || "—"}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.posicion || "—"}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{jugador.direccion || "—"}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['categoria','categoria_nombre','categoria_desc','categoria_text'])}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['posicion','puesto','position','posicion_nombre'])}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['direccion','domicilio','ubicacion','localidad','ciudad'])}</td>
 
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{calcularEdad(jugador.fecha_nacimiento)}</td>
 

@@ -282,12 +282,32 @@ const RegistrarJugador = ({ asSection = false }) => {
 
   const toNullableNumber = (v) => (v === "" || v === null || typeof v === "undefined" ? null : Number(v));
 
-  async function crearJugadorBackend({ nombre, apellido, dni, fecha_nacimiento }) {
+  async function crearJugadorBackend(datosJugador) {
+    // enviar campos personales completos al backend (no solo nombre/apellido)
     const payload = {
-      nombre: String(nombre || "").trim(),
-      apellido: String(apellido || "").trim(),
-      dni: String(dni || "").trim(),
-      fecha_nacimiento: fecha_nacimiento || null,
+      nombre: String(datosJugador.nombre || "").trim(),
+      apellido: String(datosJugador.apellido || "").trim(),
+      dni: String(datosJugador.dni || "").trim(),
+      fecha_nacimiento: datosJugador.fecha_nacimiento || null,
+      direccion: datosJugador.direccion || null,
+      ciudad: datosJugador.ciudad || null,
+      provincia: datosJugador.provincia || null,
+      pais: datosJugador.pais || null,
+      nacionalidad: datosJugador.nacionalidad || null,
+      genero: datosJugador.genero || null,
+      obra_social: datosJugador.obra_social || null,
+      nro_afiliado: datosJugador.nro_afiliado || null,
+      grupo_sanguineo: datosJugador.grupo_sanguineo || null,
+      contacto: datosJugador.contacto || null,
+      tutor_uno: datosJugador.tutor_uno || null,
+      tel_tutor_uno: datosJugador.tel_tutor_uno || null,
+      tutor_dos: datosJugador.tutor_dos || null,
+      tel_tutor_dos: datosJugador.tel_tutor_dos || null,
+      posicion: datosJugador.posicion || null,
+      pierna_habil: datosJugador.pierna_habil || null,
+      categoria: datosJugador.categoria || null,
+      fecha_alta: datosJugador.fecha_alta || null,
+      id_personal: datosJugador.id_personal || null,
     };
 
     const res = await fetch(`${API_BASE}/api/jugadores`, {

@@ -109,7 +109,28 @@ const Jugador = sequelize.define('Jugador', {
   genero: {
     type: DataTypes.STRING(20),
     allowNull: true,
-  }
+  },
+  
+  // nueva columna para almacenar la foto de perfil del jugador
+  perfil: {
+    type: DataTypes.BLOB('long'), // 'long' para permitir blobs grandes (ajustá según tu DB)
+    allowNull: true,
+  },
+
+  // metadatos para la foto de perfil
+  perfil_mime: {
+    type: DataTypes.STRING(64),
+    allowNull: true,
+  },
+  perfil_nombre: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
+  perfil_updated_at: {
+    type: DataTypes.DATE,
+    allowNull: true,
+  },
+  
 }, {
   tableName: 'jugador',
   timestamps: false

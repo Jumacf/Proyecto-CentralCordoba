@@ -12,7 +12,8 @@ function detectarMimePorFirma(buf) {
   if (pdf.every((v, i) => b[i] === v)) return "application/pdf";
   const gif = [0x47, 0x49, 0x46, 0x38];
   if (gif.every((v, i) => b[i] === v)) return "image/gif";
-  const riff = [0x52, 0x49, 0x46, 0x46], webp = [0x57, 0x45, 0x42, 0x50];
+  const riff = [0x52, 0x49, 0x46, 0x46];
+  const webp = [0x57, 0x45, 0x42, 0x50];
   if (riff.every((v, i) => b[i] === v) && webp.every((v, i) => b[8 + i] === v)) return "image/webp";
   return "application/octet-stream";
 }
@@ -78,13 +79,23 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
   const [previewMime, setPreviewMime] = useState(null);
   const [abriendo, setAbriendo] = useState(false);
 
-  // estado para datos extra del jugador (peso/altura) si no vienen en la prop
+  // FOTO PERFIL
+  const buildFotoUrl = (id) => `${UPLOADS_BASE}/api/jugadores/${id}/foto?ts=${Date.now()}`;
+  const [fotoUrl, setFotoUrl] = useState(jugador?.id_jugador ? buildFotoUrl(jugador.id_jugador) : null);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const [errorFoto, setErrorFoto] = useState("");
+  const inputFileRef = useRef(null);
+
+  // datos extra
   const [jugadorExtra, setJugadorExtra] = useState(null);
 
-  // si la prop jugador no incluye peso/altura, intentamos cargarlos desde la API
+  useEffect(() => {
+    if (jugador?.id_jugador) setFotoUrl(buildFotoUrl(jugador.id_jugador));
+    else setFotoUrl(null);
+  }, [jugador?.id_jugador]);
+
   useEffect(() => {
     if (!jugador?.id_jugador) return;
-    // solo fetch si falta alguno de los campos físicos
     if (jugador?.peso != null && jugador?.altura != null) return;
 
     let abort = false;
@@ -98,16 +109,14 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
       })
       .then((data) => {
         if (abort) return;
-        // merge: no sobreescribimos si ya vienen en la prop
         setJugadorExtra({
           peso: data.peso ?? data.peso_kg ?? jugador?.peso ?? null,
           altura: data.altura ?? data.altura_cm ?? jugador?.altura ?? null,
-          // opcional: conservar otros campos si necesitas
           ...data,
         });
       })
-      .catch((e) => {
-        console.debug("No se pudo obtener datos físicos adicionales:", e.message || e);
+      .catch(() => {
+        /* noop */
       });
 
     return () => {
@@ -130,7 +139,7 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
         const sociales = (data.sociales || []).map(f => ({ ...f, canOpenBinary: !!f.archivo, external_url: f.url_social || null }));
         setFichas({ medicas, sociales });
       })
-      .catch((e) => { console.error(e); setError("No se pudieron cargar las fichas"); })
+      .catch(() => { setError("No se pudieron cargar las fichas"); })
       .finally(() => setLoading(false));
   }, [jugador?.id_jugador]);
 
@@ -159,11 +168,10 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
   const textoMedica = formatearFichaComoTexto("médica", ultimaMedica);
   const textoSocial = formatearFichaComoTexto("social", ultimaSocial);
 
-  // stats: buscar propiedades comunes o usar 0 por defecto
+  // stats y cálculos
   const golesCount = jugador?.goles ?? jugador?.goles_count ?? jugador?.estadisticas?.goles ?? 0;
   const partidosCount = jugador?.partidos ?? jugador?.partidos_count ?? jugador?.estadisticas?.partidos ?? 0;
 
-  // edad
   const edadTexto = (() => {
     if (!jugador?.fecha_nacimiento) return "-";
     const d = new Date(jugador.fecha_nacimiento);
@@ -175,10 +183,8 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
     return `${edad} años`;
   })();
 
-  // situación
   const situacion = jugador?.activo === false || jugador?.estado === "inactivo" ? "Inactivo" : "Activo";
 
-  // IMC: preferir datos del registro jugador (prop), luego datos extra traídos por fetch, luego ficha médica
   const pesoKg = jugador?.peso ?? jugadorExtra?.peso ?? ultimaMedica?.peso ?? null;
   const alturaCm = jugador?.altura ?? jugadorExtra?.altura ?? ultimaMedica?.altura ?? null;
   const imc = (pesoKg && alturaCm && alturaCm > 0) ? (pesoKg / ((alturaCm / 100) ** 2)) : null;
@@ -190,7 +196,6 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
     if (imc < 30) return "over";
     return "obese";
   })();
-
   const colorImc = {
     under: "from-yellow-400 to-yellow-600",
     normal: "from-green-400 to-green-600",
@@ -199,34 +204,181 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
     unknown: "from-gray-300 to-gray-400",
   }[imcNivel];
 
+  // FOTO: utilidades y subida
+  const MAX_MB = 1.5;
+  const MIME_PERMITIDOS = ["image/jpeg", "image/png", "image/webp"];
+
+  async function comprimirImagen(file, maxSize = 640, quality = 0.8) {
+    const imgDataURL = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = imgDataURL;
+    });
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    const { width, height } = img;
+    const scale = Math.min(1, maxSize / Math.max(width, height));
+    const w = Math.round(width * scale);
+    const h = Math.round(height * scale);
+    canvas.width = w;
+    canvas.height = h;
+    ctx.drawImage(img, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL("image/jpeg", quality);
+    const blob = await (await fetch(dataUrl)).blob();
+    return new File([blob], "foto.jpg", { type: "image/jpeg" });
+  }
+
+  async function subirFotoPerfil(file) {
+    setSubiendoFoto(true);
+    setErrorFoto("");
+    try {
+      let f = file;
+      const tipo = f.type || "application/octet-stream";
+      if (!MIME_PERMITIDOS.includes(tipo)) {
+        throw new Error("Formato no permitido. Usa JPG, PNG o WEBP.");
+      }
+      const mb = f.size / (1024 * 1024);
+      if (mb > MAX_MB) {
+        f = await comprimirImagen(f);
+      }
+      const mb2 = f.size / (1024 * 1024);
+      if (mb2 > MAX_MB) {
+        throw new Error(`La imagen sigue siendo muy grande (${mb2.toFixed(2)} MB). Máximo ${MAX_MB} MB.`);
+      }
+      const form = new FormData();
+      form.append("foto", f);
+      const res = await fetch(`${UPLOADS_BASE}/api/jugadores/${jugador.id_jugador}/foto`, {
+        method: "POST",
+        headers: { "x-api-key": API_KEY_UPLOADS },
+        body: form,
+      });
+      const txt = await res.text();
+      if (!res.ok) throw new Error(txt || `HTTP ${res.status}`);
+      let data;
+      try { data = JSON.parse(txt); } catch { data = {}; }
+      const nuevaUrl = data.foto_url || buildFotoUrl(jugador.id_jugador);
+      setFotoUrl(nuevaUrl);
+    } catch (e) {
+      setErrorFoto(e.message || "Error al subir la foto");
+    } finally {
+      setSubiendoFoto(false);
+    }
+  }
+
+  function onSelectNuevaFoto(e) {
+    const file = e.target.files?.[0];
+    if (e.target) e.target.value = "";
+    if (!file) return;
+    subirFotoPerfil(file);
+  }
+
+  async function eliminarFoto() {
+    if (!jugador?.id_jugador) return;
+    setErrorFoto("");
+    try {
+      setSubiendoFoto(true);
+      const res = await fetch(`${UPLOADS_BASE}/api/jugadores/${jugador.id_jugador}/foto`, {
+        method: "DELETE",
+        headers: { "x-api-key": API_KEY_UPLOADS },
+      });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => "");
+        throw new Error(txt || `HTTP ${res.status}`);
+      }
+      setFotoUrl(null);
+    } catch (e) {
+      setErrorFoto(e.message || "No se pudo eliminar la foto");
+    } finally {
+      setSubiendoFoto(false);
+    }
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
       <div className="w-full max-w-4xl bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
         <div className="p-6">
+          {/* input de archivo fuera del avatar, presente en DOM pero imperceptible */}
+          <input
+            ref={inputFileRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={onSelectNuevaFoto}
+            style={{ position: "absolute", left: "-9999px", width: "1px", height: "1px", opacity: 0, pointerEvents: "none" }}
+            aria-hidden="true"
+          />
+
           <div className="flex items-start justify-between">
             <div className="flex items-start gap-5">
-              <div className="w-28 h-28 rounded-full bg-gray-100 overflow-hidden flex-shrink-0 border border-gray-200">
-                {jugador?.foto_url ? (
-                  <img src={jugador.foto_url} alt={`${jugador.nombre} ${jugador.apellido}`} className="w-full h-full object-cover" />
+              <div className="w-28 h-28 rounded-full bg-gray-100 overflow-hidden flex-shrink-0 border border-gray-200 relative">
+                {fotoUrl ? (
+                  // mostrar foto; si falla, eliminar url para mostrar placeholder
+                  <img src={fotoUrl} alt={`${jugador?.nombre || ""} ${jugador?.apellido || ""}`} className="w-full h-full object-cover" onError={() => setFotoUrl(null)} />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-gray-400">Sin foto</div>
                 )}
               </div>
 
+              {/* checkbox "add" debajo de la foto */}
+              <div className="flex flex-col justify-center mt-2">
+                <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    onChange={(e) => {
+                      inputFileRef.current?.click();
+                      e.currentTarget.checked = false;
+                    }}
+                    disabled={subiendoFoto}
+                    aria-label="Agregar foto"
+                    className="w-4 h-4"
+                  />
+                  <span>add</span>
+                </label>
+                {errorFoto && <div className="mt-1 text-xs text-red-600">{errorFoto}</div>}
+              </div>
+
               <div className="min-w-0">
                 <h1 className="text-2xl font-extrabold text-gray-800 leading-tight">
-                  {jugador?.nombre || "-"} {jugador?.apellido || ""} <span className="text-base font-medium text-gray-500">({jugador?.posicion || "-"})</span>
+                  {jugador?.nombre || "-"} {jugador?.apellido || ""}{" "}
+                  <span className="text-base font-medium text-gray-500">({jugador?.posicion || "-"})</span>
                 </h1>
-                <div className="mt-2 text-sm text-gray-600 grid grid-cols-2 gap-2">
-                  <div><b>Origen:</b> <span className="text-gray-800">{jugador?.ciudad || jugador?.localidad || "-"}</span></div>
-                  <div><b>Edad:</b> <span className="text-gray-800 ml-1">{edadTexto}</span></div>
-                  <div><b>Tutores:</b>
-                    <div className="text-gray-800">
-                      {jugador?.tutor_uno ? jugador.tutor_uno : "-"}
-                      {jugador?.tutor_dos ? `, ${jugador.tutor_dos}` : ""}
-                    </div>
+
+                <div className="mt-3 text-sm text-gray-600 grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <div>
+                    <div><b>DNI:</b> <span className="text-gray-800">{jugador?.dni || "-"}</span></div>
+                    <div><b>Fecha Nac.:</b> <span className="text-gray-800">{jugador?.fecha_nacimiento ? formatearFecha(jugador.fecha_nacimiento) : "-"}</span></div>
+                    <div><b>Género:</b> <span className="text-gray-800">{jugador?.genero || "-"}</span></div>
+                    <div><b>Nacionalidad:</b> <span className="text-gray-800">{jugador?.nacionalidad || "-"}</span></div>
                   </div>
-                  <div><b>Fecha alta:</b> <span className="text-gray-800 ml-1">{formatearFecha(jugador?.fecha_alta || jugador?.fecha_registro) || "-"}</span></div>
+
+                  <div>
+                    <div><b>Dirección:</b> <span className="text-gray-800">{jugador?.direccion || "-"}</span></div>
+                    <div><b>Ciudad:</b> <span className="text-gray-800">{jugador?.ciudad || jugador?.localidad || "-"}</span></div>
+                    <div><b>Provincia:</b> <span className="text-gray-800">{jugador?.provincia || "-"}</span></div>
+                    <div><b>Fecha alta:</b> <span className="text-gray-800">{formatearFecha(jugador?.fecha_alta || jugador?.fecha_registro) || "-"}</span></div>
+                  </div>
+                </div>
+
+                <div className="mt-3 text-sm text-gray-600 grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <div>
+                    <div><b>Obra social:</b> <span className="text-gray-800">{jugador?.obra_social || "-"}</span></div>
+                    <div><b>Nº Afiliado:</b> <span className="text-gray-800">{jugador?.nro_afiliado || "-"}</span></div>
+                    <div><b>Grupo Sanguíneo:</b> <span className="text-gray-800">{jugador?.grupo_sanguineo || "-"}</span></div>
+                  </div>
+
+                  <div>
+                    <div><b>Tutor 1:</b> <span className="text-gray-800">{jugador?.tutor_uno || "-"}</span></div>
+                    <div><b>Tel Tutor 1:</b> <span className="text-gray-800">{jugador?.tel_tutor_uno || "-"}</span></div>
+                    <div className="mt-1"><b>Tutor 2:</b> <span className="text-gray-800">{jugador?.tutor_dos || "-"}</span></div>
+                    <div><b>Tel Tutor 2:</b> <span className="text-gray-800">{jugador?.tel_tutor_dos || "-"}</span></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -243,13 +395,17 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
           {/* estadísticas e IMC */}
           <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 bg-gray-50 border border-gray-100 rounded-lg text-center">
-              <div className="text-sm text-gray-500">Goles</div>
-              <div className="text-3xl font-bold text-gray-800 mt-2">{golesCount}</div>
+              <div className="text-sm text-gray-500">Altura</div>
+              <div className="text-3xl font-bold text-gray-800 mt-2">
+                {alturaCm ? `${Number(alturaCm).toFixed(0)} cm` : "-"}
+              </div>
             </div>
 
             <div className="p-4 bg-gray-50 border border-gray-100 rounded-lg text-center">
-              <div className="text-sm text-gray-500">Partidos</div>
-              <div className="text-3xl font-bold text-gray-800 mt-2">{partidosCount}</div>
+              <div className="text-sm text-gray-500">Peso</div>
+              <div className="text-3xl font-bold text-gray-800 mt-2">
+                {pesoKg ? `${Number(pesoKg).toFixed(1)} kg` : "-"}
+              </div>
             </div>
 
             <div className="p-4 bg-white border border-gray-100 rounded-lg flex items-center gap-4">
@@ -262,8 +418,8 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
                 <div className="text-xs text-gray-500 mt-1">
                   {imc ? (
                     imcNivel === "normal" ? "Rango saludable" :
-                      imcNivel === "under" ? "Bajo peso" :
-                      imcNivel === "over" ? "Sobrepeso" : "Obesidad"
+                    imcNivel === "under" ? "Bajo peso" :
+                    imcNivel === "over" ? "Sobrepeso" : "Obesidad"
                   ) : "Datos insuficientes"}
                 </div>
               </div>
