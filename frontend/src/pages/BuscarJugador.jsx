@@ -5,6 +5,10 @@ import JugadorDetalle from "./JugadorDetalle";
 
 // API base: usa vacío (origen relativo). Cambiá a "http://localhost:3000" si necesitás forzar backend local.
 const API_BASE = "";
+// Base para acceder a archivos subidos (fotos documentos). Ajustá si tu backend usa otro host/puerto.
+const UPLOADS_BASE = "http://localhost:4001";
+
+const buildFotoUrl = (id) => `${UPLOADS_BASE}/api/jugadores/${id}/foto?ts=${Date.now()}`;
 
 // helper: devuelve la primera clave con valor no vacío
 function getVal(obj, keys = []) {
@@ -26,6 +30,16 @@ function calcularEdad(fechaNacimiento) {
     edad--;
   }
   return edad;
+}
+
+// devuelve iniciales a partir de nombre y apellido (máx 2 letras)
+function getInitials(nombre = '', apellido = '') {
+  const n = (nombre || '').trim();
+  const a = (apellido || '').trim();
+  const first = n ? n[0] : '';
+  const second = a ? a[0] : (n.length > 1 ? n[1] : '');
+  const inits = (first + second).toUpperCase();
+  return inits || '—';
 }
 
 const BuscarJugador = ({ asSection = false }) => {
@@ -137,13 +151,18 @@ const BuscarJugador = ({ asSection = false }) => {
     controllerRef.current = controller;
 
     try {
+
       const params = new URLSearchParams();
       Object.entries(searchFilters).forEach(([key, value]) => {
         const v = (value ?? "").toString().trim();
         if (v) params.append(key, v);
       });
 
-      const url = `${API_BASE}/api/jugadores?${params.toString()}`;
+      let url = `${API_BASE}/api/jugadores/buscar`;
+      const paramString = params.toString();
+      if (paramString) {
+        url += `?${paramString}`;
+      }
       console.log("URL de búsqueda:", url);
 
       // si tu backend requiere credenciales / cookies, añade credentials: 'include'
@@ -208,7 +227,7 @@ const BuscarJugador = ({ asSection = false }) => {
     setStatusUpdateMessage("");
 
     try {
-      const res = await fetch(`http://localhost:3000/api/jugadores/${selectedPlayer.id_jugador}`, {
+      const res = await fetch(`/api/jugadores/${selectedPlayer.id_jugador}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -242,7 +261,7 @@ const BuscarJugador = ({ asSection = false }) => {
       return;
     }
     try {
-      const res = await fetch(`http://localhost:3000/api/jugadores/${jugador.id_jugador}`, {
+      const res = await fetch(`/api/jugadores/${jugador.id_jugador}`, {
         method: "DELETE",
       });
       if (!res.ok) {
@@ -278,6 +297,17 @@ const BuscarJugador = ({ asSection = false }) => {
   // Estado para ordenamiento por columnas
   const [sortBy, setSortBy] = useState(null); // 'nombre' | 'apellido' | null
   const [sortDir, setSortDir] = useState('asc'); // 'asc' | 'desc'
+
+  // estado local para checkboxes en la columna nombre
+  const [checkedPlayers, setCheckedPlayers] = useState([]);
+
+  const toggleCheckPlayer = (id) => {
+    setCheckedPlayers((prev) => {
+      const has = prev.includes(id);
+      if (has) return prev.filter((x) => x !== id);
+      return [...prev, id];
+    });
+  };
 
   const toggleSort = (field) => {
     if (sortBy === field) {
@@ -758,7 +788,43 @@ const BuscarJugador = ({ asSection = false }) => {
                    className={`transition duration-150 ease-in-out cursor-pointer ${highlightedPlayerId === jugador.id_jugador ? 'bg-gray-200' : 'hover:bg-gray-50'}`}
                 >
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['dni','documento','doc'])}</td>
-                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['nombre','first_name','nombre_persona'])}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
+                    <div className="flex items-center gap-2">
+                      <label className="inline-flex items-center gap-2 cursor-pointer" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={checkedPlayers.includes(jugador.id_jugador)}
+                          onChange={(e) => { e.stopPropagation(); toggleCheckPlayer(jugador.id_jugador); }}
+                          className="w-4 h-4"
+                          aria-label={`Seleccionar ${jugador.nombre} ${jugador.apellido}`}
+                        />
+                      </label>
+
+                      <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 border border-gray-200 bg-gray-100 relative">
+                        <div className="avatar-fallback w-full h-full flex items-center justify-center text-gray-600 font-semibold text-xs">
+                          {getInitials(jugador.nombre, jugador.apellido)}
+                        </div>
+                        {jugador.id_jugador && (
+                          <img
+                            src={buildFotoUrl(jugador.id_jugador)}
+                            alt={`${jugador.nombre || ''} ${jugador.apellido || ''}`}
+                            className="w-full h-full object-cover block"
+                            onLoad={(e) => {
+                              const f = e.currentTarget.parentNode.querySelector('.avatar-fallback');
+                              if (f) f.style.display = 'none';
+                            }}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                              const f = e.currentTarget.parentNode.querySelector('.avatar-fallback');
+                              if (f) f.style.display = 'flex';
+                            }}
+                          />
+                        )}
+                      </div>
+
+                      <div className="truncate">{getVal(jugador, ['nombre','first_name','nombre_persona'])}</div>
+                    </div>
+                  </td>
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['apellido','last_name','apellido_persona'])}</td>
 
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['categoria','categoria_nombre','categoria_desc','categoria_text'])}</td>

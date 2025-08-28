@@ -1,3 +1,44 @@
+// backend/models/usuarios.js
+module.exports = (sequelize, DataTypes) => {
+  const Usuario = sequelize.define('Usuario', {
+    id_usuario: {
+      type: DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true,
+    },
+    nombre: {
+      type: DataTypes.STRING(100),
+      allowNull: false,
+    },
+    email: {
+      type: DataTypes.STRING(150),
+      allowNull: true,   // <--- permitir NULL en esta fase
+      unique: true,      // <--- índice único, pero NULL es aceptado
+      validate: { isEmail: true },
+    },
+    password: {
+      type: DataTypes.STRING(255),
+      allowNull: false,
+    },
+    createdAt: { type: DataTypes.DATE },
+    updatedAt: { type: DataTypes.DATE },
+  }, {
+    tableName: 'usuarios',
+    timestamps: true,
+  });
+
+  Usuario.associate = (models) => {
+    if (models.Roles) {
+      Usuario.belongsTo(models.Roles, { foreignKey: 'id_rol' });
+    }
+    if (models.Personal) {
+      Usuario.belongsTo(models.Personal, { foreignKey: 'id_personal' });
+    }
+  };
+
+  return Usuario;
+};
+
 const Usuario = require('../models/usuarios');
 
 // Obtener todos los usuarios
@@ -6,54 +47,51 @@ const usuarios_getAll = async (req, res) => {
     const usuarios = await Usuario.findAll();
     res.json(usuarios);
   } catch (error) {
-    res.status(500).json({ error: 'Error al obtener los usuarios' });
+    res.status(500).json({ error: error.message });
   }
 };
 
-// Obtener un usuario por ID
+// Obtener usuario por ID
 const usuarios_getById = async (req, res) => {
   try {
-    const { id } = req.params;
-    const usuario = await Usuario.findByPk(id);
-    if (!usuario) return res.status(404).json({ error: 'Usuario no encontrado' });
+    const usuario = await Usuario.findByPk(req.params.id);
+    if (!usuario) return res.status(404).json({ error: 'No encontrado' });
     res.json(usuario);
   } catch (error) {
-    res.status(500).json({ error: 'Error al obtener el usuario' });
+    res.status(500).json({ error: error.message });
   }
 };
 
-// Crear un nuevo usuario
+// Crear usuario
 const usuarios_create = async (req, res) => {
   try {
-    const nuevoUsuario = await Usuario.create(req.body);
-    res.status(201).json(nuevoUsuario);
+    const usuario = await Usuario.create(req.body);
+    res.status(201).json(usuario);
   } catch (error) {
-    res.status(400).json({ error: 'Error al crear el usuario', detalle: error.message });
+    res.status(500).json({ error: error.message });
   }
 };
 
-// Actualizar un usuario existente
+// Actualizar usuario
 const usuarios_update = async (req, res) => {
   try {
-    const { id } = req.params;
-    const [updated] = await Usuario.update(req.body, { where: { id_usuario: id } });
-    if (!updated) return res.status(404).json({ error: 'Usuario no encontrado' });
-    const usuarioActualizado = await Usuario.findByPk(id);
-    res.json(usuarioActualizado);
+    const [updated] = await Usuario.update(req.body, { where: { id_usuario: req.params.id } });
+    if (!updated) return res.status(404).json({ error: 'No encontrado' });
+    const usuario = await Usuario.findByPk(req.params.id);
+    res.json(usuario);
   } catch (error) {
-    res.status(400).json({ error: 'Error al actualizar el usuario', detalle: error.message });
+    res.status(500).json({ error: error.message });
   }
 };
 
-// Eliminar un usuario
+// Eliminar usuario
 const usuarios_delete = async (req, res) => {
   try {
-    const { id } = req.params;
-    const deleted = await Usuario.destroy({ where: { id_usuario: id } });
-    if (!deleted) return res.status(404).json({ error: 'Usuario no encontrado' });
+    const deleted = await Usuario.destroy({ where: { id_usuario: req.params.id } });
+    if (!deleted) return res.status(404).json({ error: 'No encontrado' });
     res.json({ mensaje: 'Usuario eliminado' });
   } catch (error) {
-    res.status(400).json({ error: 'Error al eliminar el usuario', detalle: error.message });
+    res.status(500).json({ error: error.message });
   }
 };
 

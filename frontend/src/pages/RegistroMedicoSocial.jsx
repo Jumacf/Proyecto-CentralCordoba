@@ -13,6 +13,7 @@ const API_KEY_UPLOADS = "super-secreta-123";
 async function subirArchivoSocialMicro({ idFichaSocial, file }) {
   const form = new FormData();
   form.append("archivo", file);
+  // Para subida seguimos usando el microservicio directamente (requiere x-api-key)
   const res = await fetch(`${UPLOADS_BASE}/api/social/${idFichaSocial}/archivo`, {
     method: "POST",
     headers: { "x-api-key": API_KEY_UPLOADS },
@@ -28,6 +29,7 @@ async function subirArchivoSocialMicro({ idFichaSocial, file }) {
 async function subirDocumentoMedicoMicro({ idFichaMedica, file }) {
   const form = new FormData();
   form.append("archivo", file);
+  // Para subida seguimos usando el microservicio directamente (requiere x-api-key)
   const res = await fetch(`${UPLOADS_BASE}/api/medica/${idFichaMedica}/documento`, {
     method: "POST",
     headers: { "x-api-key": API_KEY_UPLOADS },
