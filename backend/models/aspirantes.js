@@ -1,7 +1,9 @@
-const { DataTypes } = require('sequelize');
+const { Model, DataTypes } = require('sequelize');
 const sequelize = require('../db/test-db');
 
-const Aspirante = sequelize.define('Aspirante', {
+class Aspirante extends Model {}
+
+Aspirante.init({
   id_aspirante: {
     type: DataTypes.INTEGER,
     primaryKey: true,
@@ -67,8 +69,10 @@ const Aspirante = sequelize.define('Aspirante', {
     allowNull: true,
   }
 }, {
+  sequelize,
+  modelName: 'Aspirante',
   tableName: 'aspirantes',
-  timestamps: true,
+  timestamps: true
 });
 
 module.exports = Aspirante;

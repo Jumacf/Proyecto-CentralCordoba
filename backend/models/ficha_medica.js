@@ -1,7 +1,9 @@
-const { DataTypes } = require('sequelize');
+const { Model, DataTypes } = require('sequelize');
 const sequelize = require('../db/test-db');
 
-const FichaMedica = sequelize.define('FichaMedica', {
+class FichaMedica extends Model {}
+
+FichaMedica.init({
   id_ficha_medica: {
     type: DataTypes.INTEGER,
     primaryKey: true,
@@ -63,8 +65,10 @@ const FichaMedica = sequelize.define('FichaMedica', {
     type: DataTypes.DATE,
   },
 }, {
+  sequelize,
+  modelName: 'FichaMedica',
   tableName: 'ficha_medica',
-  timestamps: false,
+  timestamps: false
 });
 
 module.exports = FichaMedica;

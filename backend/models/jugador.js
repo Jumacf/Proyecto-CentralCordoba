@@ -1,7 +1,9 @@
-const { DataTypes } = require('sequelize');
+const { Model, DataTypes } = require('sequelize');
 const sequelize = require('../db/test-db');
 
-const Jugador = sequelize.define('Jugador', {
+class Jugador extends Model {}
+
+Jugador.init({
   id_jugador: {
     type: DataTypes.INTEGER,
     primaryKey: true,
@@ -132,16 +134,18 @@ const Jugador = sequelize.define('Jugador', {
   },
   
 }, {
+  sequelize,
+  modelName: 'Jugador',
   tableName: 'jugador',
   timestamps: false
 });
 
 // Importa los modelos relacionados
-const FichaMedica = require('./ficha_medica');
-const FichaSocial = require('./ficha_social');
 const DatosFisicos = require('./datos_fisicos');
+const FichaSocial = require('./ficha_social');
+const FichaMedica = require('./ficha_medica');
 
-// ASOCIACIONES SOLO AQUÍ
+// Asociaciones
 Jugador.hasMany(FichaMedica, { as: 'fichasMedicas', foreignKey: 'id_jugador' });
 Jugador.hasMany(FichaSocial, { as: 'fichasSociales', foreignKey: 'id_jugador' });
 Jugador.hasMany(DatosFisicos, { as: 'datosFisicos', foreignKey: 'id_jugador' });
