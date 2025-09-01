@@ -205,14 +205,20 @@ const BuscarJugador = ({ asSection = false }) => {
   // Handler for selecting a player from search results
   const handleSelectPlayerForStatus = (player) => {
     setSelectedPlayer(player);
-    // Initialize status form with current player's data
     setStatusForm({
-      fecha_alta: player.fecha_alta ? player.fecha_alta.split('T')[0] : "", // Format date for input type="date"
+      fecha_alta: player.fecha_alta ? player.fecha_alta.split('T')[0] : "",
       fecha_baja: player.fecha_baja ? player.fecha_baja.split('T')[0] : "",
       motivo_baja: player.motivo_baja || "",
     });
     setShowStatusForm(true);
-    setStatusUpdateMessage(""); // Clear previous messages
+    setStatusUpdateMessage("");
+  };
+
+  // Unificar comportamiento de Enter y doble clic: abrir detalles
+  const openPlayerDetail = (player) => {
+    setSelectedPlayer(player);
+    setActiveSection("all");
+    setHighlightedPlayerId(null);
   };
 
   const handleStatusFormChange = (e) => {
@@ -380,16 +386,7 @@ const BuscarJugador = ({ asSection = false }) => {
         if (highlightedPlayerId) {
           const p = displayedResults.find(j => j.id_jugador === highlightedPlayerId);
           if (p) {
-            // si el modal ya está abierto, sólo cambiar el jugador mostrado;
-            // si no, abrirlo
-            if (selectedPlayer) {
-              setSelectedPlayer(p);
-              setHighlightedPlayerId(null);
-            } else {
-              setSelectedPlayer(p);
-              setActiveSection("all");
-              setHighlightedPlayerId(null);
-            }
+            openPlayerDetail(p);
           }
         }
       } else if (e.key.length === 1) {
@@ -440,48 +437,12 @@ const BuscarJugador = ({ asSection = false }) => {
 
   const formContent = (
     <>
-      <h1 className="text-3xl font-extrabold text-gray-900 mb-6 text-center">Buscador de Jugadores</h1>
+  {/* Título eliminado por requerimiento */}
 
       <div className="p-6 bg-white shadow-lg rounded-lg mb-8">
         <h2 className="text-xl font-semibold text-gray-800 mb-4 border-b pb-2">Criterios de Búsqueda</h2>
 
-        {/* Modo de búsqueda: jugador / aspirante / personal */}
-        <div className="flex items-center gap-4 mb-4" onKeyDown={onCriteriosKeyDown}>
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              ref={jugadorModeRef}
-              type="radio"
-              name="searchMode"
-              value="jugador"
-              checked={searchMode === "jugador"}
-              onChange={() => setSearchMode("jugador")}
-              className="h-4 w-4"
-            />
-            <span className="select-none">Jugador</span>
-          </label>
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="searchMode"
-              value="aspirante"
-              checked={searchMode === "aspirante"}
-              onChange={() => setSearchMode("aspirante")}
-              className="h-4 w-4"
-            />
-            <span className="select-none">Aspirante</span>
-          </label>
-          <label className="inline-flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="searchMode"
-              value="personal"
-              checked={searchMode === "personal"}
-              onChange={() => setSearchMode("personal")}
-              className="h-4 w-4"
-            />
-            <span className="select-none">Personal</span>
-          </label>
-        </div>
+  {/* ...eliminados los checkboxes de modo de búsqueda... */}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-4">
           {/* Search Fields */}
@@ -692,33 +653,8 @@ const BuscarJugador = ({ asSection = false }) => {
                 ></textarea>
               </div>
 
-              <div className="flex justify-end gap-4 mt-6">
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Cerrar el formulario y limpiar el jugador seleccionado y el estado del formulario
-                    setShowStatusForm(false);
-                    setSelectedPlayer(null);
-                    setStatusForm({ fecha_alta: "", fecha_baja: "", motivo_baja: "" });
-                    setStatusUpdateMessage("");
-                  }}
-                  className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUpdatingStatus}
-                  className="px-6 py-2 bg-blue-600 text-white font-semibold rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isUpdatingStatus ? "Guardando..." : "Guardar Cambios"}
-                </button>
-              </div>
-              {statusUpdateMessage && (
-                <div className={`mt-4 p-3 rounded-md text-center ${statusUpdateMessage.includes("Error") ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>
-                  {statusUpdateMessage}
-                </div>
-              )}
+              {/* Botones de acción eliminados por requerimiento */}
+              {/* Mensaje de estado eliminado por requerimiento */}
             </form>
           </div>
         </div>
@@ -756,7 +692,7 @@ const BuscarJugador = ({ asSection = false }) => {
                 <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Dirección</th>
 
                 <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider">Edad</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-white uppercase tracking-wider rounded-tr-lg">Acciones</th>
+                {/* Columna Acciones eliminada */}
               </tr>
             </thead>
 
@@ -776,18 +712,17 @@ const BuscarJugador = ({ asSection = false }) => {
                     // comportamiento normal cuando no hay modal abierto:
                     if (highlightedPlayerId === jugador.id_jugador) {
                       // segundo clic: abrir detalles
-                      setSelectedPlayer(jugador);
-                      setActiveSection("all");
-                      setHighlightedPlayerId(null);
+                      openPlayerDetail(jugador);
                     } else {
                       // primer clic: resaltar fila
                       setHighlightedPlayerId(jugador.id_jugador);
                     }
                   }}
-                   ref={(el) => { rowRefs.current[jugador.id_jugador] = el; }}
-                   className={`transition duration-150 ease-in-out cursor-pointer ${highlightedPlayerId === jugador.id_jugador ? 'bg-gray-200' : 'hover:bg-gray-50'}`}
+                  ref={(el) => { rowRefs.current[jugador.id_jugador] = el; }}
+                  className={`transition duration-150 ease-in-out cursor-pointer ${highlightedPlayerId === jugador.id_jugador ? 'bg-gray-200' : 'hover:bg-gray-50'}`}
                 >
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{getVal(jugador, ['dni','documento','doc'])}</td>
+  {/* Pila de iconos flotante eliminada */}
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
                     <div className="flex items-center gap-2">
                       <label className="inline-flex items-center gap-2 cursor-pointer" onClick={(e) => e.stopPropagation()}>
@@ -833,34 +768,7 @@ const BuscarJugador = ({ asSection = false }) => {
 
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{calcularEdad(jugador.fecha_nacimiento)}</td>
 
-                  <td className="px-3 py-2 whitespace-nowrap text-sm font-medium flex gap-2">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleSelectPlayerForStatus(jugador); }}
-                      className="px-3 py-1 bg-blue-100 text-blue-700 border border-blue-300 rounded hover:bg-blue-600 hover:text-white transition flex items-center"
-                      title="Gestionar Estado"
-                      aria-label={`Gestionar estado de ${jugador.nombre} ${jugador.apellido}`}
-                    >
-                      {/* ...icono... */}
-                    </button>
-
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleDeletePlayer(jugador); }}
-                      className="px-3 py-1 bg-red-100 text-red-700 border border-red-300 rounded hover:bg-red-600 hover:text-white transition flex items-center"
-                      title="Eliminar"
-                      aria-label={`Eliminar a ${jugador.nombre} ${jugador.apellido}`}
-                    >
-                      {/* ...icono... */}
-                    </button>
-
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setSelectedPlayer(jugador); setActiveSection("all"); setHighlightedPlayerId(null); }}
-                      className="px-3 py-1 bg-green-100 text-green-700 border border-green-300 rounded hover:bg-green-600 hover:text-white transition flex items-center"
-                      title="Ver Detalles"
-                      aria-label={`Ver detalles de ${jugador.nombre} ${jugador.apellido}`}
-                    >
-                      {/* ...icono... */}
-                    </button>
-                  </td>
+                  {/* Acciones eliminadas por requerimiento. Solo datos en la fila. */}
                 </tr>
               ))}
             </tbody>

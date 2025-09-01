@@ -21,7 +21,7 @@ export default function Registrar() {
       <div className="max-w-5xl mx-auto p-6">
         {/* Título sólo, se quitaron los "input compactos" de Aspirante/Personal */}
         <div className="mb-4">
-          <h1 className="text-2xl font-semibold">Registro unificado</h1>
+          <h1 className="text-2xl font-semibold text-black">Registro unificado</h1>
         </div>
 
         {/* Switcher muestra por defecto Jugador; alternar con flechas o botones */}

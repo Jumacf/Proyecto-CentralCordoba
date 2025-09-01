@@ -715,7 +715,7 @@ const RegistrarJugador = ({ asSection = false }) => {
           </div>
         </div>
 
-        <button type="submit" className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-md" disabled={loading}>
+        <button type="submit" className="w-full bg-blue-400 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-md" disabled={loading}>
           {loading ? "Guardando..." : "Registrar Jugador"}
         </button>
 

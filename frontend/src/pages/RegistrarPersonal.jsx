@@ -107,7 +107,7 @@ const RegistrarPersonal = ({ asSection = false }) => {
                 </div>
                 <button
                     type="submit"
-                    className="w-full px-6 py-2 bg-[#a30815] text-white font-semibold rounded-md hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#a30815] transition duration-150 ease-in-out"
+                    className="w-full px-6 py-2 bg-blue-400 text-white font-semibold rounded-md hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-400 transition duration-150 ease-in-out"
                 >
                     Registrar
                 </button>

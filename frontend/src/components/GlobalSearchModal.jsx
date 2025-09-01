@@ -97,7 +97,7 @@ export default function GlobalSearchModal() {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/40"
+        className="absolute inset-0 bg-blue-500"
         onClick={() => setOpen(false)}
         aria-hidden="true"
       />

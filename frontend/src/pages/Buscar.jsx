@@ -19,7 +19,7 @@ export default function Buscar() {
   return (
     <Layout>
       <div className="max-w-6xl mx-auto p-6">
-        <h1 className="text-2xl font-semibold mb-4">Buscador unificado</h1>
+        <h1 className="text-2xl font-semibold mb-4 text-blue-400"></h1>
         <UnifiedSearchSwitcher ref={switcherRef} sections={sections} initialIndex={0} />
       </div>
     </Layout>

@@ -41,18 +41,21 @@ const UnifiedSearchSwitcher = forwardRef(function UnifiedSearchSwitcher({ sectio
 
   return (
     <div className="w-full">
-      <div className="flex gap-2 mb-4">
-        {sections.map((s, i) => (
-          <button
-            key={s.key}
-            onClick={() => setIndex(i)}
-            className={`px-3 py-1 rounded ${i === index ? "bg-sky-100 text-sky-800" : "bg-white border hover:bg-gray-50"}`}
-            aria-pressed={i === index}
-            type="button"
-          >
-            {s.label}
-          </button>
-        ))}
+      <div className="flex items-center gap-4 mb-4">
+        <h2 className="text-xl font-bold text-blue-600 whitespace-nowrap">Gestión Juveniles</h2>
+        <div className="flex gap-2">
+          {sections.map((s, i) => (
+            <button
+              key={s.key}
+              onClick={() => setIndex(i)}
+              className={`px-3 py-1 rounded font-semibold border transition-colors duration-200 ${i === index ? "bg-blue-900 text-white" : "bg-white text-blue-900 border-blue-900 hover:bg-blue-100"}`}
+              aria-pressed={i === index}
+              type="button"
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div ref={containerRef} className="p-4 bg-white border rounded shadow">

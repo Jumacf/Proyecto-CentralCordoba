@@ -72,12 +72,18 @@ function formatearFichaComoTexto(type, f) {
 }
 
 export default function JugadorDetalle({ jugador = {}, onClose }) {
+  // Estados para mostrar modals de historial
+  const [showHistorialMedico, setShowHistorialMedico] = useState(false);
+  const [showHistorialSocial, setShowHistorialSocial] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fichas, setFichas] = useState({ medicas: [], sociales: [] });
   const [error, setError] = useState("");
   const [previewUrl, setPreviewUrl] = useState(null);
   const [previewMime, setPreviewMime] = useState(null);
   const [abriendo, setAbriendo] = useState(false);
+  // Estados para historial
+  const [selectedMedica, setSelectedMedica] = useState(null);
+  const [selectedSocial, setSelectedSocial] = useState(null);
 
   // FOTO PERFIL
   const buildFotoUrl = (id) => `${UPLOADS_BASE}/api/jugadores/${id}/foto?ts=${Date.now()}`;
@@ -138,6 +144,9 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
         const medicas = (data.medicas || []).map(f => ({ ...f, canOpenBinary: !!f.documento, external_url: f.url_medica || null }));
         const sociales = (data.sociales || []).map(f => ({ ...f, canOpenBinary: !!f.archivo, external_url: f.url_social || null }));
         setFichas({ medicas, sociales });
+        // Selecciona la más reciente por defecto
+        setSelectedMedica(medicas.length > 0 ? obtenerFichaMasReciente(medicas) : null);
+        setSelectedSocial(sociales.length > 0 ? obtenerFichaMasReciente(sociales) : null);
       })
       .catch(() => { setError("No se pudieron cargar las fichas"); })
       .finally(() => setLoading(false));
@@ -163,10 +172,13 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
     setPreviewMime(null);
   }
 
+  // Usar la ficha seleccionada o la más reciente si no hay selección
   const ultimaMedica = obtenerFichaMasReciente(fichas.medicas);
   const ultimaSocial = obtenerFichaMasReciente(fichas.sociales);
-  const textoMedica = formatearFichaComoTexto("médica", ultimaMedica);
-  const textoSocial = formatearFichaComoTexto("social", ultimaSocial);
+  const fichaMedicaActual = selectedMedica || ultimaMedica;
+  const fichaSocialActual = selectedSocial || ultimaSocial;
+  const textoMedica = formatearFichaComoTexto("médica", fichaMedicaActual);
+  const textoSocial = formatearFichaComoTexto("social", fichaSocialActual);
 
   // stats y cálculos
   const golesCount = jugador?.goles ?? jugador?.goles_count ?? jugador?.estadisticas?.goles ?? 0;
@@ -431,12 +443,19 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
             <section className="bg-white border border-gray-100 rounded-lg p-4">
               <div className="flex items-start justify-between">
                 <h3 className="text-lg font-semibold">Informe Médico</h3>
-                <div className="text-sm text-gray-500">{formatearFecha(obtenerFechaFicha(ultimaMedica)) || ""}</div>
+                <div className="flex flex-col items-end gap-2">
+                  <div className="text-sm text-gray-500">{formatearFecha(obtenerFechaFicha(fichaMedicaActual)) || ""}</div>
+                  {fichas.medicas.length > 1 && (
+                    <button className="text-xs px-2 py-1 border rounded bg-blue-50 hover:bg-blue-100" onClick={() => setShowHistorialMedico(true)}>
+                      Ver historial ({fichas.medicas.length})
+                    </button>
+                  )}
+                </div>
               </div>
               <pre className="mt-3 whitespace-pre-wrap text-sm text-gray-700 bg-gray-50 p-3 rounded">{textoMedica}</pre>
-              {ultimaMedica?.canOpenBinary && (
+              {fichaMedicaActual?.canOpenBinary && (
                 <div className="mt-3 flex gap-2 justify-end">
-                  <button onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/medica/${ultimaMedica.id_ficha_medica}/documento`)} className="px-3 py-1 bg-blue-100 rounded text-sm">Ver archivo</button>
+                  <button onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/medica/${fichaMedicaActual.id_ficha_medica}/documento`)} className="px-3 py-1 bg-blue-100 rounded text-sm">Ver archivo</button>
                 </div>
               )}
             </section>
@@ -444,16 +463,131 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
             <section className="bg-white border border-gray-100 rounded-lg p-4">
               <div className="flex items-start justify-between">
                 <h3 className="text-lg font-semibold">Ficha Social</h3>
-                <div className="text-sm text-gray-500">{formatearFecha(obtenerFechaFicha(ultimaSocial)) || ""}</div>
+                <div className="flex flex-col items-end gap-2">
+                  <div className="text-sm text-gray-500">{formatearFecha(obtenerFechaFicha(fichaSocialActual)) || ""}</div>
+                  {fichas.sociales.length > 1 && (
+                    <button className="text-xs px-2 py-1 border rounded bg-blue-50 hover:bg-blue-100" onClick={() => setShowHistorialSocial(true)}>
+                      Ver historial ({fichas.sociales.length})
+                    </button>
+                  )}
+                </div>
               </div>
               <pre className="mt-3 whitespace-pre-wrap text-sm text-gray-700 bg-gray-50 p-3 rounded">{textoSocial}</pre>
-              {ultimaSocial?.canOpenBinary && (
+              {fichaSocialActual?.canOpenBinary && (
                 <div className="mt-3 flex gap-2 justify-end">
-                  <button onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/social/${ultimaSocial.id_ficha_social}/archivo`)} className="px-3 py-1 bg-blue-100 rounded text-sm">Ver archivo</button>
+                  <button onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/social/${fichaSocialActual.id_ficha_social}/archivo`)} className="px-3 py-1 bg-blue-100 rounded text-sm">Ver archivo</button>
                 </div>
               )}
             </section>
           </div>
+
+          {/* Modal historial médico */}
+          {showHistorialMedico && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setShowHistorialMedico(false)}>
+              <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-auto" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between px-4 py-3 border-b">
+                  <h3 className="font-semibold">Historial de Fichas Médicas</h3>
+                  <button onClick={() => setShowHistorialMedico(false)} className="px-3 py-1 rounded border hover:bg-gray-100">Cerrar</button>
+                </div>
+                <div className="flex flex-row divide-x divide-gray-200">
+                  {/* Columna historial */}
+                  <div className="w-1/2 p-4 overflow-y-auto max-h-[70vh]">
+                    <div className="font-semibold mb-2 text-center">Historial completo</div>
+                    {fichas.medicas.length === 0 && <div className="text-gray-500">Sin fichas médicas registradas.</div>}
+                    <ul className="divide-y">
+                      {(() => {
+                        const ordenadas = fichas.medicas
+                          .sort((a, b) => new Date(obtenerFechaFicha(b)) - new Date(obtenerFechaFicha(a)));
+                        // Excluir la más reciente (primer elemento)
+                        return ordenadas.slice(1).map((f) => (
+                          <li key={f.id_ficha_medica} className="py-3">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <span className="font-semibold">{formatearFecha(obtenerFechaFicha(f)) || 'Sin fecha'}</span>
+                              </div>
+                              {f.canOpenBinary && (
+                                <button
+                                  className="text-xs text-green-700 underline"
+                                  onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/medica/${f.id_ficha_medica}/documento`)}
+                                >Ver archivo</button>
+                              )}
+                            </div>
+                            <pre className="mt-2 whitespace-pre-wrap text-xs text-gray-700 bg-gray-100 p-2 rounded">{formatearFichaComoTexto("médica", f)}</pre>
+                          </li>
+                        ));
+                      })()}
+                    </ul>
+                  </div>
+                  {/* Columna último registro */}
+                  <div className="w-1/2 p-4 overflow-y-auto max-h-[70vh] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+                    <div className="font-semibold mb-2 text-center text-green-700">Último registro</div>
+                    {fichas.medicas.length > 0 ? (
+                      <>
+                        <div className="text-sm text-gray-500 text-center mb-2">{formatearFecha(obtenerFechaFicha(ultimaMedica)) || 'Sin fecha'}</div>
+                        <pre className="whitespace-pre-wrap text-sm text-gray-700 bg-green-50 p-3 rounded border border-green-200">{formatearFichaComoTexto("médica", ultimaMedica)}</pre>
+                      </>
+                    ) : (
+                      <div className="text-gray-500">Sin fichas médicas registradas.</div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal historial social */}
+          {showHistorialSocial && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setShowHistorialSocial(false)}>
+              <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-auto" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between px-4 py-3 border-b">
+                  <h3 className="font-semibold">Historial de Fichas Sociales</h3>
+                  <button onClick={() => setShowHistorialSocial(false)} className="px-3 py-1 rounded border hover:bg-gray-100">Cerrar</button>
+                </div>
+                <div className="flex flex-row divide-x divide-gray-200">
+                  {/* Columna historial */}
+                  <div className="w-1/2 p-4 overflow-y-auto max-h-[70vh]">
+                    <div className="font-semibold mb-2 text-center">Historial completo</div>
+                    {fichas.sociales.length === 0 && <div className="text-gray-500">Sin fichas sociales registradas.</div>}
+                    <ul className="divide-y">
+                      {(() => {
+                        const ordenadas = fichas.sociales
+                          .sort((a, b) => new Date(obtenerFechaFicha(b)) - new Date(obtenerFechaFicha(a)));
+                        // Excluir la más reciente (primer elemento)
+                        return ordenadas.slice(1).map((f) => (
+                          <li key={f.id_ficha_social} className="py-3">
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <span className="font-semibold">{formatearFecha(obtenerFechaFicha(f)) || 'Sin fecha'}</span>
+                              </div>
+                              {f.canOpenBinary && (
+                                <button
+                                  className="text-xs text-green-700 underline"
+                                  onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/social/${f.id_ficha_social}/archivo`)}
+                                >Ver archivo</button>
+                              )}
+                            </div>
+                            <pre className="mt-2 whitespace-pre-wrap text-xs text-gray-700 bg-gray-100 p-2 rounded">{formatearFichaComoTexto("social", f)}</pre>
+                          </li>
+                        ));
+                      })()}
+                    </ul>
+                  </div>
+                  {/* Columna último registro */}
+                  <div className="w-1/2 p-4 overflow-y-auto max-h-[70vh] scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+                    <div className="font-semibold mb-2 text-center text-green-700">Último registro</div>
+                    {fichas.sociales.length > 0 ? (
+                      <>
+                        <div className="text-sm text-gray-500 text-center mb-2">{formatearFecha(obtenerFechaFicha(ultimaSocial)) || 'Sin fecha'}</div>
+                        <pre className="whitespace-pre-wrap text-sm text-gray-700 bg-green-50 p-3 rounded border border-green-200">{formatearFichaComoTexto("social", ultimaSocial)}</pre>
+                      </>
+                    ) : (
+                      <div className="text-gray-500">Sin fichas sociales registradas.</div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {loading && <div className="mt-4 text-sm text-blue-600">Cargando fichas…</div>}
           {error && <div className="mt-4 text-sm text-red-600">{error}</div>}

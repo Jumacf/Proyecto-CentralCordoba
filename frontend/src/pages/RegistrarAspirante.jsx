@@ -82,7 +82,7 @@ const RegistrarAspirante = ({ asSection = false }) => {
     "mt-1 p-3 block w-full border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 sm:text-sm";
   const labelClasses = "block text-sm font-medium text-gray-700";
   const buttonClasses =
-    "w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-lg font-semibold text-white bg-[#a30e17] hover:bg-[#7c0b12] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#a30e17] transition duration-300 ease-in-out";
+    "w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-lg font-semibold text-white bg-blue-400 hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-400 transition duration-300 ease-in-out";
 
   const formContent = (
     <div className="max-w-3xl mx-auto p-6 bg-white shadow-lg rounded-lg my-8">
