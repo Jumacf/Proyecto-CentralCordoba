@@ -37,3 +37,14 @@ exports.buscarPersonal = async (req, res) => {
         res.status(400).json({ error: error.message });
     }
 };
+
+// Obtener todo el personal
+exports.getAllPersonal = async (req, res) => {
+    try {
+        const personal = await Personal.findAll();
+        res.json(personal);
+    } catch (error) {
+        console.error("Error al obtener todo el personal:", error);
+        res.status(500).json({ error: error.message });
+    }
+};

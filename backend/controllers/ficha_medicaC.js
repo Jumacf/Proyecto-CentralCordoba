@@ -1,11 +1,19 @@
 // controllers/ficha_medicaC.js
 
 const multer = require('multer'); // Importa Multer
-// Asegúrate de que FichaMedica esté importado o definido aquí (por ejemplo, desde tus modelos)
-// const FichaMedica = require('../models/FichaMedica'); // <-- Ejemplo, ajusta la ruta a tu modelo FichaMedica
+
+// Alternativa rápida: requerir directamente el modelo concreto
+let FichaMedica;
+try {
+  const mod = require('../models/ficha_medica');
+  FichaMedica = mod && mod.FichaMedica ? mod.FichaMedica : mod;
+  console.log("[ficha_medicaC] cargado modelo desde: ../models/ficha_medica");
+} catch (err) {
+  console.error("No se pudo cargar '../models/ficha_medica'. Verificá que el archivo exista y exporte el modelo.", err);
+  throw err;
+}
 
 // --- Configuración de Multer para guardar en memoria ---
-// Esta instancia 'upload' se exportará para usarla como middleware en las rutas
 const upload = multer({ storage: multer.memoryStorage() });
 
 // Obtener todas las fichas médicas
@@ -34,37 +42,45 @@ const fichaMedica_getById = async (req, res) => {
 
 // Crear una nueva ficha médica con documento
 const fichaMedica_create = async (req, res) => {
-  console.log("BODY RECIBIDO:", req.body);
-  // req.file contendrá la información del archivo subido por Multer
-  const documentoFile = req.file;
-
   try {
-    // Validaciones de campos obligatorios
-    const { id_jugador, diagnostico, fecha_inicio, id_personal } = req.body;
+    // si usas multer para archivos, req.file puede existir; req.body contiene campos JSON
+    const {
+      id_jugador,
+      diagnostico,
+      fecha_inicio,
+      fecha_tentativa_recuperacion,
+      fecha_fin,
+      observaciones,
+      id_personal,
+      id_documento
+    } = req.body;
+
+    // validaciones mínimas
     if (!id_jugador || !diagnostico || !fecha_inicio || !id_personal) {
-      return res.status(400).json({ error: 'Faltan campos obligatorios (id_jugador, diagnostico, fecha_inicio, id_personal).' });
-    }
-    if (!documentoFile) {
-      return res.status(400).json({ mensaje: 'No se subió ningún documento para la ficha médica.' });
+      return res.status(400).json({ mensaje: "Faltan campos obligatorios (id_jugador, diagnostico, fecha_inicio, id_personal)." });
     }
 
-    // Prepara los datos para la creación de la ficha médica
-    // req.body ya contiene la mayoría de los campos de texto
-    const datosFicha = {
-      ...req.body, // Copia todos los campos de texto del formulario
-      documento: documentoFile.buffer // Asigna el contenido binario del archivo a la columna 'documento'
-      // No necesitas nombre_documento, tipo_mime_documento, tamano_documento si tu tabla no los tiene o si el ORM los maneja automáticamente
-      // Si tu ORM o base de datos no manejan automáticamente createdAt/updatedAt, podrías agregarlos aquí:
-      // createdAt: new Date(),
-      // updatedAt: new Date()
+    // normalizar tipos
+    const payload = {
+      id_jugador: Number(id_jugador),
+      diagnostico,
+      fecha_inicio,
+      fecha_tentativa_recuperacion: fecha_tentativa_recuperacion || null,
+      fecha_fin: fecha_fin || null,
+      observaciones: observaciones || null,
+      id_personal: Number(id_personal),
+      // si id_documento viene como "null" o vacío, guardamos null
+      id_documento: id_documento === undefined || id_documento === null || id_documento === "null" || id_documento === "" ? null : Number(id_documento)
     };
 
-    const nuevo = await FichaMedica.create(datosFicha); // Pasa el objeto completo con el documento
-    res.status(201).json(nuevo);
+    // crear registro — ejemplo con Sequelize
+    const nuevaFicha = await FichaMedica.create(payload);
 
+    // devolver la ficha creada (201) para que el frontend pueda usarla inmediatamente
+    return res.status(201).json(nuevaFicha);
   } catch (error) {
-    console.error('Error al crear la ficha médica con documento:', error);
-    res.status(400).json({ error: 'Error al crear la ficha médica', detalle: error.message });
+    console.error("Error creando ficha médica:", error);
+    return res.status(500).json({ mensaje: "Error interno al crear ficha médica.", detalle: error.message });
   }
 };
 

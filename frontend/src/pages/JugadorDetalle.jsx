@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 
-const UPLOADS_BASE = "http://localhost:4001";
+const UPLOADS_BASE = "http://localhost:4001";  // micro-servicio de archivos
 const API_KEY_UPLOADS = "super-secreta-123";
 
 function detectarMimePorFirma(buf) {
@@ -18,8 +18,11 @@ function detectarMimePorFirma(buf) {
   return "application/octet-stream";
 }
 
-async function fetchBlobConMime(url) {
-  const res = await fetch(url, { headers: { "x-api-key": API_KEY_UPLOADS } });
+async function fetchBlobConMime(url, { withApiKey = false } = {}) {
+  const headers = {};
+  if (withApiKey) headers["x-api-key"] = API_KEY_UPLOADS;
+
+  const res = await fetch(url, { headers });
   if (!res.ok) {
     const txt = await res.text().catch(() => "");
     throw new Error(`Error al obtener archivo (${res.status}): ${txt || "sin detalle"}`);
@@ -77,6 +80,8 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
   const [showHistorialSocial, setShowHistorialSocial] = useState(false);
   const [loading, setLoading] = useState(false);
   const [fichas, setFichas] = useState({ medicas: [], sociales: [] });
+  const [datosFisicos, setDatosFisicos] = useState([]);
+  const [showHistorialFisico, setShowHistorialFisico] = useState(false);
   const [error, setError] = useState("");
   const [previewUrl, setPreviewUrl] = useState(null);
   const [previewMime, setPreviewMime] = useState(null);
@@ -84,10 +89,12 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
   // Estados para historial
   const [selectedMedica, setSelectedMedica] = useState(null);
   const [selectedSocial, setSelectedSocial] = useState(null);
+  const [selectedFisico, setSelectedFisico] = useState(null);
 
-  // FOTO PERFIL
-  const buildFotoUrl = (id) => `${UPLOADS_BASE}/api/jugadores/${id}/foto?ts=${Date.now()}`;
+  // FOTO PERFIL (micro-servicio en :4001 con API key)
+  const buildFotoUrl = (id) => `${UPLOADS_BASE}/api/director/jugadores/${id}/foto?ts=${Date.now()}`;
   const [fotoUrl, setFotoUrl] = useState(jugador?.id_jugador ? buildFotoUrl(jugador.id_jugador) : null);
+  const [fotoObjUrl, setFotoObjUrl] = useState(null); // Object URL para <img>
   const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [errorFoto, setErrorFoto] = useState("");
   const inputFileRef = useRef(null);
@@ -99,6 +106,34 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
     if (jugador?.id_jugador) setFotoUrl(buildFotoUrl(jugador.id_jugador));
     else setFotoUrl(null);
   }, [jugador?.id_jugador]);
+
+  // Cargar imagen de perfil con header x-api-key (porque el micro-servicio lo exige también en GET)
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!fotoUrl) {
+        if (fotoObjUrl) URL.revokeObjectURL(fotoObjUrl);
+        setFotoObjUrl(null);
+        return;
+      }
+      try {
+        const { blobConMime } = await fetchBlobConMime(fotoUrl, { withApiKey: true });
+        if (!active) return;
+        const obj = URL.createObjectURL(blobConMime);
+        if (fotoObjUrl) URL.revokeObjectURL(fotoObjUrl);
+        setFotoObjUrl(obj);
+      } catch (e) {
+        // si no hay foto o 401/404, mostramos placeholder
+        if (fotoObjUrl) URL.revokeObjectURL(fotoObjUrl);
+        setFotoObjUrl(null);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fotoUrl]);
 
   useEffect(() => {
     if (!jugador?.id_jugador) return;
@@ -131,31 +166,71 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
   }, [jugador?.id_jugador, jugador?.peso, jugador?.altura]);
 
   useEffect(() => {
-    if (!jugador?.id_jugador) return;
-    setLoading(true);
-    setError("");
-    fetch(`http://localhost:3000/api/director/jugador/${jugador.id_jugador}/fichas`)
-      .then(async (r) => {
+    let mounted = true;
+
+    const loadFichas = async () => {
+      if (!jugador?.id_jugador) return;
+      setLoading(true);
+      setError("");
+      try {
+        const r = await fetch(`http://localhost:3000/api/director/jugador/${jugador.id_jugador}/fichas`);
         const txt = await r.text();
         if (!r.ok) throw new Error(txt || `HTTP ${r.status}`);
-        try { return JSON.parse(txt); } catch { throw new Error(`Respuesta no JSON`); }
-      })
-      .then((data) => {
-        const medicas = (data.medicas || []).map(f => ({ ...f, canOpenBinary: !!f.documento, external_url: f.url_medica || null }));
-        const sociales = (data.sociales || []).map(f => ({ ...f, canOpenBinary: !!f.archivo, external_url: f.url_social || null }));
+        const data = JSON.parse(txt);
+        const medicas = (data.medicas || []).map((f) => ({ ...f, canOpenBinary: !!f.documento, external_url: f.url_medica || null }));
+        const sociales = (data.sociales || []).map((f) => ({ ...f, canOpenBinary: !!f.archivo, external_url: f.url_social || null }));
+        if (!mounted) return;
         setFichas({ medicas, sociales });
-        // Selecciona la más reciente por defecto
         setSelectedMedica(medicas.length > 0 ? obtenerFichaMasReciente(medicas) : null);
         setSelectedSocial(sociales.length > 0 ? obtenerFichaMasReciente(sociales) : null);
-      })
-      .catch(() => { setError("No se pudieron cargar las fichas"); })
-      .finally(() => setLoading(false));
+      } catch (e) {
+        if (!mounted) return;
+        setError("No se pudieron cargar las fichas");
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    const loadDatosFisicos = async () => {
+      if (!jugador?.id_jugador) return;
+      try {
+        const r = await fetch(`http://localhost:3000/api/jugadores/${jugador.id_jugador}/fisicos`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const d = await r.json();
+        if (!mounted) return;
+        const arr = Array.isArray(d) ? d : (d ? [d] : []);
+        setDatosFisicos(arr);
+        setSelectedFisico(arr.length ? obtenerFichaMasReciente(arr) : null);
+      } catch (e) {
+        console.warn("No se pudieron cargar datos físicos:", e);
+      }
+    };
+
+    loadFichas();
+    loadDatosFisicos();
+
+    // Escuchar evento global disparado por los formularios cuando guardan fichas
+    const onFichasUpdated = (ev) => {
+      try {
+        const id = ev?.detail?.id_jugador;
+        // si el evento especifica un jugador distinto, ignorar
+        if (id && Number(id) !== Number(jugador?.id_jugador)) return;
+      } catch (e) { }
+      loadFichas();
+      loadDatosFisicos();
+    };
+    window.addEventListener("fichas:updated", onFichasUpdated);
+
+    return () => {
+      mounted = false;
+      window.removeEventListener("fichas:updated", onFichasUpdated);
+    };
   }, [jugador?.id_jugador]);
 
-  async function handleVerArchivo(url) {
+  async function handleVerArchivo(url, opts = {}) {
     try {
       setAbriendo(true);
-      const { blobConMime, mime } = await fetchBlobConMime(url);
+      const { blobConMime, mime } = await fetchBlobConMime(url, opts);
       const objUrl = URL.createObjectURL(blobConMime);
       setPreviewUrl(objUrl);
       setPreviewMime(mime);
@@ -177,8 +252,16 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
   const ultimaSocial = obtenerFichaMasReciente(fichas.sociales);
   const fichaMedicaActual = selectedMedica || ultimaMedica;
   const fichaSocialActual = selectedSocial || ultimaSocial;
+  const fichaFisicaActual = selectedFisico || (datosFisicos.length ? obtenerFichaMasReciente(datosFisicos) : null);
   const textoMedica = formatearFichaComoTexto("médica", fichaMedicaActual);
   const textoSocial = formatearFichaComoTexto("social", fichaSocialActual);
+  const textoFisica = fichaFisicaActual ? [
+    `Fecha: ${formatearFecha(obtenerFechaFicha(fichaFisicaActual)) || "-"}`,
+    fichaFisicaActual.altura ? `Altura: ${fichaFisicaActual.altura} cm` : "",
+    fichaFisicaActual.peso ? `Peso: ${fichaFisicaActual.peso} kg` : "",
+    fichaFisicaActual.velocidad ? `Velocidad: ${fichaFisicaActual.velocidad}` : "",
+    `Observaciones: ${fichaFisicaActual.observaciones || "-"}`,
+  ].filter(Boolean).join("\n") : "Sin datos físicos.";
 
   // stats y cálculos
   const golesCount = jugador?.goles ?? jugador?.goles_count ?? jugador?.estadisticas?.goles ?? 0;
@@ -197,8 +280,9 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
 
   const situacion = jugador?.activo === false || jugador?.estado === "inactivo" ? "Inactivo" : "Activo";
 
-  const pesoKg = jugador?.peso ?? jugadorExtra?.peso ?? ultimaMedica?.peso ?? null;
-  const alturaCm = jugador?.altura ?? jugadorExtra?.altura ?? ultimaMedica?.altura ?? null;
+  // Priorizar datos físicos más recientes (fichaFisicaActual), luego datos del jugador, jugadorExtra o última ficha médica
+  const pesoKg = jugador?.peso ?? jugadorExtra?.peso ?? fichaFisicaActual?.peso ?? ultimaMedica?.peso ?? null;
+  const alturaCm = jugador?.altura ?? jugadorExtra?.altura ?? fichaFisicaActual?.altura ?? ultimaMedica?.altura ?? null;
   const imc = (pesoKg && alturaCm && alturaCm > 0) ? (pesoKg / ((alturaCm / 100) ** 2)) : null;
   const imcTexto = imc ? imc.toFixed(1) : "-";
   const imcNivel = (() => {
@@ -266,7 +350,7 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
       }
       const form = new FormData();
       form.append("foto", f);
-      const res = await fetch(`${UPLOADS_BASE}/api/jugadores/${jugador.id_jugador}/foto`, {
+      const res = await fetch(`${UPLOADS_BASE}/api/director/jugadores/${jugador.id_jugador}/foto`, {
         method: "POST",
         headers: { "x-api-key": API_KEY_UPLOADS },
         body: form,
@@ -276,7 +360,7 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
       let data;
       try { data = JSON.parse(txt); } catch { data = {}; }
       const nuevaUrl = data.foto_url || buildFotoUrl(jugador.id_jugador);
-      setFotoUrl(nuevaUrl);
+      setFotoUrl(nuevaUrl); // disparará el efecto que recarga con header y setea fotoObjUrl
     } catch (e) {
       setErrorFoto(e.message || "Error al subir la foto");
     } finally {
@@ -296,7 +380,7 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
     setErrorFoto("");
     try {
       setSubiendoFoto(true);
-      const res = await fetch(`${UPLOADS_BASE}/api/jugadores/${jugador.id_jugador}/foto`, {
+      const res = await fetch(`${UPLOADS_BASE}/api/director/jugadores/${jugador.id_jugador}/foto`, {
         method: "DELETE",
         headers: { "x-api-key": API_KEY_UPLOADS },
       });
@@ -305,6 +389,10 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
         throw new Error(txt || `HTTP ${res.status}`);
       }
       setFotoUrl(null);
+      if (fotoObjUrl) {
+        URL.revokeObjectURL(fotoObjUrl);
+        setFotoObjUrl(null);
+      }
     } catch (e) {
       setErrorFoto(e.message || "No se pudo eliminar la foto");
     } finally {
@@ -330,9 +418,8 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
           <div className="flex items-start justify-between">
             <div className="flex items-start gap-5">
               <div className="w-28 h-28 rounded-full bg-gray-100 overflow-hidden flex-shrink-0 border border-gray-200 relative">
-                {fotoUrl ? (
-                  // mostrar foto; si falla, eliminar url para mostrar placeholder
-                  <img src={fotoUrl} alt={`${jugador?.nombre || ""} ${jugador?.apellido || ""}`} className="w-full h-full object-cover" onError={() => setFotoUrl(null)} />
+                {fotoObjUrl ? (
+                  <img src={fotoObjUrl} alt={`${jugador?.nombre || ""} ${jugador?.apellido || ""}`} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-gray-400">Sin foto</div>
                 )}
@@ -354,6 +441,15 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
                   <span>add</span>
                 </label>
                 {errorFoto && <div className="mt-1 text-xs text-red-600">{errorFoto}</div>}
+                {fotoObjUrl && (
+                  <button
+                    className="mt-2 text-xs text-red-700 underline"
+                    onClick={eliminarFoto}
+                    disabled={subiendoFoto}
+                  >
+                    eliminar foto
+                  </button>
+                )}
               </div>
 
               <div className="min-w-0">
@@ -375,21 +471,6 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
                     <div><b>Ciudad:</b> <span className="text-gray-800">{jugador?.ciudad || jugador?.localidad || "-"}</span></div>
                     <div><b>Provincia:</b> <span className="text-gray-800">{jugador?.provincia || "-"}</span></div>
                     <div><b>Fecha alta:</b> <span className="text-gray-800">{formatearFecha(jugador?.fecha_alta || jugador?.fecha_registro) || "-"}</span></div>
-                  </div>
-                </div>
-
-                <div className="mt-3 text-sm text-gray-600 grid grid-cols-1 md:grid-cols-2 gap-2">
-                  <div>
-                    <div><b>Obra social:</b> <span className="text-gray-800">{jugador?.obra_social || "-"}</span></div>
-                    <div><b>Nº Afiliado:</b> <span className="text-gray-800">{jugador?.nro_afiliado || "-"}</span></div>
-                    <div><b>Grupo Sanguíneo:</b> <span className="text-gray-800">{jugador?.grupo_sanguineo || "-"}</span></div>
-                  </div>
-
-                  <div>
-                    <div><b>Tutor 1:</b> <span className="text-gray-800">{jugador?.tutor_uno || "-"}</span></div>
-                    <div><b>Tel Tutor 1:</b> <span className="text-gray-800">{jugador?.tel_tutor_uno || "-"}</span></div>
-                    <div className="mt-1"><b>Tutor 2:</b> <span className="text-gray-800">{jugador?.tutor_dos || "-"}</span></div>
-                    <div><b>Tel Tutor 2:</b> <span className="text-gray-800">{jugador?.tel_tutor_dos || "-"}</span></div>
                   </div>
                 </div>
               </div>
@@ -430,8 +511,8 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
                 <div className="text-xs text-gray-500 mt-1">
                   {imc ? (
                     imcNivel === "normal" ? "Rango saludable" :
-                    imcNivel === "under" ? "Bajo peso" :
-                    imcNivel === "over" ? "Sobrepeso" : "Obesidad"
+                      imcNivel === "under" ? "Bajo peso" :
+                        imcNivel === "over" ? "Sobrepeso" : "Obesidad"
                   ) : "Datos insuficientes"}
                 </div>
               </div>
@@ -439,7 +520,7 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
           </div>
 
           {/* Informes */}
-          <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
             <section className="bg-white border border-gray-100 rounded-lg p-4">
               <div className="flex items-start justify-between">
                 <h3 className="text-lg font-semibold">Informe Médico</h3>
@@ -455,7 +536,12 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
               <pre className="mt-3 whitespace-pre-wrap text-sm text-gray-700 bg-gray-50 p-3 rounded">{textoMedica}</pre>
               {fichaMedicaActual?.canOpenBinary && (
                 <div className="mt-3 flex gap-2 justify-end">
-                  <button onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/medica/${fichaMedicaActual.id_ficha_medica}/documento`)} className="px-3 py-1 bg-blue-100 rounded text-sm">Ver archivo</button>
+                  <button
+                    onClick={() => handleVerArchivo(`http://localhost:3000/api/medica/${fichaMedicaActual.id_ficha_medica}/documento`)}
+                    className="px-3 py-1 bg-blue-100 rounded text-sm"
+                  >
+                    Ver archivo
+                  </button>
                 </div>
               )}
             </section>
@@ -475,9 +561,30 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
               <pre className="mt-3 whitespace-pre-wrap text-sm text-gray-700 bg-gray-50 p-3 rounded">{textoSocial}</pre>
               {fichaSocialActual?.canOpenBinary && (
                 <div className="mt-3 flex gap-2 justify-end">
-                  <button onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/social/${fichaSocialActual.id_ficha_social}/archivo`)} className="px-3 py-1 bg-blue-100 rounded text-sm">Ver archivo</button>
+                  <button
+                    onClick={() => handleVerArchivo(`http://localhost:3000/api/social/${fichaSocialActual.id_ficha_social}/archivo`)}
+                    className="px-3 py-1 bg-blue-100 rounded text-sm"
+                  >
+                    Ver archivo
+                  </button>
                 </div>
               )}
+            </section>
+
+            {/* Nueva sección: Datos físicos / historial */}
+            <section className="bg-white border border-gray-100 rounded-lg p-4">
+              <div className="flex items-start justify-between">
+                <h3 className="text-lg font-semibold">Datos Físicos</h3>
+                <div className="flex flex-col items-end gap-2">
+                  <div className="text-sm text-gray-500">{formatearFecha(obtenerFechaFicha(fichaFisicaActual)) || ""}</div>
+                  {datosFisicos.length > 1 && (
+                    <button className="text-xs px-2 py-1 border rounded bg-blue-50 hover:bg-blue-100" onClick={() => setShowHistorialFisico(true)}>
+                      Ver historial ({datosFisicos.length})
+                    </button>
+                  )}
+                </div>
+              </div>
+              <pre className="mt-3 whitespace-pre-wrap text-sm text-gray-700 bg-gray-50 p-3 rounded">{textoFisica}</pre>
             </section>
           </div>
 
@@ -508,7 +615,7 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
                               {f.canOpenBinary && (
                                 <button
                                   className="text-xs text-green-700 underline"
-                                  onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/medica/${f.id_ficha_medica}/documento`)}
+                                  onClick={() => handleVerArchivo(`http://localhost:3000/api/medica/${f.id_ficha_medica}/documento`)}
                                 >Ver archivo</button>
                               )}
                             </div>
@@ -562,7 +669,7 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
                               {f.canOpenBinary && (
                                 <button
                                   className="text-xs text-green-700 underline"
-                                  onClick={() => handleVerArchivo(`${UPLOADS_BASE}/api/social/${f.id_ficha_social}/archivo`)}
+                                  onClick={() => handleVerArchivo(`http://localhost:3000/api/social/${f.id_ficha_social}/archivo`)}
                                 >Ver archivo</button>
                               )}
                             </div>
@@ -584,6 +691,38 @@ export default function JugadorDetalle({ jugador = {}, onClose }) {
                       <div className="text-gray-500">Sin fichas sociales registradas.</div>
                     )}
                   </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal historial físico */}
+          {showHistorialFisico && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setShowHistorialFisico(false)}>
+              <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-auto" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between px-4 py-3 border-b">
+                  <h3 className="font-semibold">Historial de Datos Físicos</h3>
+                  <button onClick={() => setShowHistorialFisico(false)} className="px-3 py-1 rounded border hover:bg-gray-100">Cerrar</button>
+                </div>
+                <div className="p-4">
+                  {datosFisicos.length === 0 && <div className="text-gray-500">Sin datos físicos registrados.</div>}
+                  <ul className="divide-y">
+                    {datosFisicos.slice().sort((a, b) => new Date(obtenerFechaFicha(b)) - new Date(obtenerFechaFicha(a))).map(f => (
+                      <li key={f.id || f.id_dato || JSON.stringify(f)} className="py-3">
+                        <div className="flex items-center justify-between">
+                          <div><span className="font-semibold">{formatearFecha(obtenerFechaFicha(f)) || 'Sin fecha'}</span></div>
+                        </div>
+                        <pre className="mt-2 whitespace-pre-wrap text-xs text-gray-700 bg-gray-100 p-2 rounded">
+                          {[
+                            f.altura ? `Altura: ${f.altura} cm` : null,
+                            f.peso ? `Peso: ${f.peso} kg` : null,
+                            f.velocidad ? `Velocidad: ${f.velocidad}` : null,
+                            `Observaciones: ${f.observaciones || "-"}`
+                          ].filter(Boolean).join("\n")}
+                        </pre>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
             </div>

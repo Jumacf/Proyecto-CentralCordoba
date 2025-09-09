@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import Layout from "../components/Layout";
 import { useLocation } from "react-router-dom";
 import JugadorDetalle from "./JugadorDetalle";
+import GestionJugador from "./GestionJugador";
+
 
 // API base: usa vacío (origen relativo). Cambiá a "http://localhost:3000" si necesitás forzar backend local.
 const API_BASE = "";
@@ -306,6 +308,9 @@ const BuscarJugador = ({ asSection = false }) => {
 
   // estado local para checkboxes en la columna nombre
   const [checkedPlayers, setCheckedPlayers] = useState([]);
+  // estado para abrir panel de gestión en modal
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalPlayerId, setModalPlayerId] = useState(null);
 
   const toggleCheckPlayer = (id) => {
     setCheckedPlayers((prev) => {
@@ -768,7 +773,24 @@ const BuscarJugador = ({ asSection = false }) => {
 
                   <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">{calcularEdad(jugador.fecha_nacimiento)}</td>
 
-                  {/* Acciones eliminadas por requerimiento. Solo datos en la fila. */}
+                  {/* Botón para abrir panel de gestión (lapiz) */}
+                  <td className="px-3 py-2 whitespace-nowrap text-sm text-gray-900">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setModalPlayerId(jugador.id_jugador);
+                        setModalOpen(true);
+                      }}
+                      title="Gestionar jugador"
+                      aria-label={`Gestionar ${jugador.nombre} ${jugador.apellido}`}
+                      className="p-1 rounded hover:bg-gray-100"
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z" fill="#0f172a"/>
+                        <path d="M20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="#0f172a"/>
+                      </svg>
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -789,6 +811,30 @@ const BuscarJugador = ({ asSection = false }) => {
                activeSection={activeSection}
                setActiveSection={setActiveSection}
              />
+          </div>
+        </div>
+      )}
+
+      {/* Modal de gestión (abre la página de Gestión por jugador) */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+          onClick={() => {
+            setModalOpen(false);
+            setModalPlayerId(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-lg shadow-lg w-full max-w-4xl mx-4 p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <GestionJugador
+              idJugador={modalPlayerId}
+              onClose={() => {
+                setModalOpen(false);
+                setModalPlayerId(null);
+              }}
+            />
           </div>
         </div>
       )}
